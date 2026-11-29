@@ -23,7 +23,6 @@ export const participantInput = z.object({
   location: optionalText(120),
   consentConfirmed: bool.optional().default(false),
   isPublished: bool.optional().default(false),
-  confirmNew: bool.optional().default(false),
   // Create only: the number the admin was shown. Refused unless it is still the next free one.
   participantNumber: z.coerce.number().int().positive().optional(),
   removePortrait: bool.optional().default(false),

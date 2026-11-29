@@ -49,7 +49,7 @@ The server refuses to start if `MONGODB_URI` or `JWT_SECRET` is missing. Without
 - A unique index on `participantNumber` plus a retry makes a duplicate number impossible, even with two saves at once.
 - Bulk add sends the `participantNumber` the admin was shown. It is accepted only if it is still the next free number (otherwise `409 NUMBER_CHANGED`), so it cannot duplicate or skip one.
 - Media is uploaded **before** a number is taken, so a failed upload never takes one.
-- The project counts **unique people**. A name that already exists must be confirmed as a different person, or logged as **returning** (`returnCount` goes up, no new number).
+- Names are not unique: several people can share one. Each is told apart by their number.
 
 ## Uploads
 

@@ -229,26 +229,6 @@ export async function createParticipant(input: Input, files: UploadedFiles) {
     throw new AppError(400, "Consent must be confirmed before a participant can be published");
   }
 
-  // Guard against registering the same person twice. They must be explicitly
-  // confirmed as a different person, or logged as a returning encounter.
-  if (!input.confirmNew) {
-    const dupes = await Participant.find({ displayName: input.displayName })
-      .collation({ locale: "en", strength: 2 })
-      .select("participantNumber displayName dateMet")
-      .lean();
-    if (dupes.length) {
-      throw new AppError(409, "Someone with this name is already in the project.", {
-        code: "POSSIBLE_DUPLICATE",
-        duplicates: dupes.map((d) => ({
-          id: String(d._id),
-          number: d.participantNumber,
-          displayName: d.displayName,
-          dateMet: d.dateMet,
-        })),
-      });
-    }
-  }
-
   // Media first, so a failed upload never takes a number.
   const media = await resolveMedia(input, files);
   try {
