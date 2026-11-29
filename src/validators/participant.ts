@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formatName } from "../utils/formatName.js";
 
 // Multipart bodies arrive as strings, so booleans need explicit parsing.
 const bool = z.preprocess((v) => {
@@ -15,7 +16,7 @@ export const uploadSignInput = z.object({ kind: z.enum(["image", "video"]) });
 export const uploadDiscardInput = z.object({ kind: z.enum(["image", "video"]), publicId: z.string().min(1).max(300) });
 
 export const participantInput = z.object({
-  displayName: z.string().trim().min(1, "Display name is required").max(80),
+  displayName: z.string().trim().min(1, "Display name is required").max(80).transform(formatName),
   biography: optionalText(2000),
   quote: optionalText(300),
   dateMet: z.coerce.date({ message: "A valid date is required" }),

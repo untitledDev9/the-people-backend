@@ -2,6 +2,7 @@ import type { QueryFilter as FilterQuery } from "mongoose";
 import { Participant } from "../models/Participant.js";
 import { Counter, nextSequence } from "../models/Counter.js";
 import { AppError } from "../utils/AppError.js";
+import { formatName } from "../utils/formatName.js";
 import { assertImageSize } from "../middleware/upload.js";
 import { assertOwnAsset, deleteAsset, uploadBuffer, type MediaAsset } from "./mediaService.js";
 import type { z } from "zod";
@@ -19,7 +20,7 @@ const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export function toPublic(p: any) {
   return {
     number: p.participantNumber as number,
-    displayName: p.displayName as string,
+    displayName: formatName(p.displayName),
     biography: p.biography || "",
     quote: p.quote || "",
     portraitUrl: p.portrait?.url ?? null,
@@ -34,7 +35,7 @@ export function toAdmin(p: any) {
   return {
     id: String(p._id),
     number: p.participantNumber as number,
-    displayName: p.displayName as string,
+    displayName: formatName(p.displayName),
     biography: p.biography || "",
     quote: p.quote || "",
     portraitUrl: p.portrait?.url ?? null,
@@ -114,7 +115,7 @@ export async function getPublicByNumber(num: number) {
       .select("participantNumber displayName")
       .lean(),
   ]);
-  const nav = (x: any) => (x ? { number: x.participantNumber as number, displayName: x.displayName as string } : null);
+  const nav = (x: any) => (x ? { number: x.participantNumber as number, displayName: formatName(x.displayName) } : null);
   return { ...toPublic(p), prev: nav(prev), next: nav(next) };
 }
 
