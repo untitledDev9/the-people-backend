@@ -24,6 +24,8 @@ export const participantInput = z.object({
   consentConfirmed: bool.optional().default(false),
   isPublished: bool.optional().default(false),
   confirmNew: bool.optional().default(false),
+  // Create only: the number the admin was shown. Refused unless it is still the next free one.
+  participantNumber: z.coerce.number().int().positive().optional(),
   removePortrait: bool.optional().default(false),
   removeVideo: bool.optional().default(false),
   portraitAsset: assetInput.nullish(),

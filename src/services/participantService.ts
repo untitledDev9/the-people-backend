@@ -142,8 +142,9 @@ export async function getById(id: string) {
  */
 async function slotInfo() {
   const counter = await Counter.findById("participant").lean();
-  const seq = counter?.seq ?? 0;
   const used = new Set((await Participant.find({}, { participantNumber: 1 }).lean()).map((p) => p.participantNumber));
+  let seq = counter?.seq ?? 0;
+  for (const n of used) if (n > seq) seq = n;
   const vacant: number[] = [];
   for (let n = 1; n <= seq; n++) if (!used.has(n)) vacant.push(n);
   return { seq, vacant };
@@ -155,6 +156,13 @@ export async function getSlots() {
   return { next: vacant[0] ?? seq + 1, vacant, seq };
 }
 
+const isNumberTaken = (err: any) => err?.code === 11000 && Boolean(err?.keyPattern?.participantNumber);
+
+const numberChanged = (wanted: number) =>
+  new AppError(409, `Number ${wanted} is no longer the next free number. Check the numbers and save again.`, {
+    code: "NUMBER_CHANGED",
+  });
+
 /** Creates a participant in the lowest empty slot (or the next new number). Retries on a rare race. */
 export async function createInNextSlot(data: Record<string, unknown>) {
   for (let attempt = 0; ; attempt++) {
@@ -162,10 +170,26 @@ export async function createInNextSlot(data: Record<string, unknown>) {
     const participantNumber = vacant[0] ?? (await nextSequence("participant"));
     try {
       return await Participant.create({ ...data, participantNumber });
-    } catch (err: any) {
-      if (err?.code === 11000 && err?.keyPattern?.participantNumber && attempt < 4) continue;
+    } catch (err) {
+      if (isNumberTaken(err) && attempt < 4) continue;
       throw err;
     }
+  }
+}
+
+/**
+ * Creates a participant with exactly the number the admin was shown. Only the next free number is
+ * accepted, so a chosen number can never duplicate someone or leave a gap behind it.
+ */
+async function createWithNumber(data: Record<string, unknown>, wanted: number) {
+  const { seq, vacant } = await slotInfo();
+  if (wanted !== (vacant[0] ?? seq + 1)) throw numberChanged(wanted);
+  try {
+    const doc = await Participant.create({ ...data, participantNumber: wanted });
+    await Counter.updateOne({ _id: "participant" }, { $max: { seq: wanted } }, { upsert: true });
+    return doc;
+  } catch (err) {
+    throw isNumberTaken(err) ? numberChanged(wanted) : err;
   }
 }
 
@@ -228,7 +252,7 @@ export async function createParticipant(input: Input, files: UploadedFiles) {
   // Media first, so a failed upload never takes a number.
   const media = await resolveMedia(input, files);
   try {
-    const doc = await createInNextSlot({
+    const data = {
       displayName: input.displayName,
       biography: input.biography,
       quote: input.quote,
@@ -239,7 +263,8 @@ export async function createParticipant(input: Input, files: UploadedFiles) {
       isPublished: input.isPublished,
       portrait: media.portrait ?? null,
       video: media.video ?? null,
-    });
+    };
+    const doc = input.participantNumber ? await createWithNumber(data, input.participantNumber) : await createInNextSlot(data);
     return toAdmin(doc.toObject());
   } catch (err) {
     // Only clean up what THIS request uploaded; browser-uploaded files stay so the form can retry.

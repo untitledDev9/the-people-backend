@@ -47,6 +47,7 @@ The server refuses to start if `MONGODB_URI` or `JWT_SECRET` is missing. Without
 - Each person owns one number (four digits in the UI, `0001`). It never changes while they exist, and nobody is ever renumbered.
 - Deleting someone leaves their number **empty**. The next person you add fills the lowest empty number first; only when there are no empty numbers does a brand-new one get handed out. The admin shows the empty numbers and which one comes next (`GET /api/admin/slots`).
 - A unique index on `participantNumber` plus a retry makes a duplicate number impossible, even with two saves at once.
+- Bulk add sends the `participantNumber` the admin was shown. It is accepted only if it is still the next free number (otherwise `409 NUMBER_CHANGED`), so it cannot duplicate or skip one.
 - Media is uploaded **before** a number is taken, so a failed upload never takes one.
 - The project counts **unique people**. A name that already exists must be confirmed as a different person, or logged as **returning** (`returnCount` goes up, no new number).
 
