@@ -3,6 +3,8 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { AppError } from "../utils/AppError.js";
 import { listQuery } from "../validators/participant.js";
 import * as participants from "../services/participantService.js";
+import { listMoments } from "../services/momentService.js";
+import { momentQuery } from "../validators/moment.js";
 import { getPublicSettings } from "../services/settingsService.js";
 import { publicStats } from "../services/statsService.js";
 
@@ -38,6 +40,13 @@ publicRouter.get(
     const num = Number(req.params.number);
     if (!Number.isInteger(num) || num < 1) throw new AppError(404, "Participant not found");
     res.json(await participants.getPublicByNumber(num));
+  }),
+);
+
+publicRouter.get(
+  "/moments",
+  asyncHandler(async (req, res) => {
+    res.json(await listMoments(momentQuery.parse(req.query), true));
   }),
 );
 

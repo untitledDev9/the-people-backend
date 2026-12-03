@@ -51,6 +51,10 @@ The server refuses to start if `MONGODB_URI` or `JWT_SECRET` is missing. Without
 - Media is uploaded **before** a number is taken, so a failed upload never takes one.
 - Names are not unique: several people can share one. Each is told apart by their number.
 
+## Behind-the-scenes moments
+
+Short clips and photos that are not tied to a participant and never take a number. Like profiles, they are public only when consent is confirmed. Public: `GET /api/moments`. Admin: `GET|POST /api/admin/moments`, `PATCH|DELETE /api/admin/moments/:id`.
+
 ## Uploads
 
 Photos and videos go **straight from the browser to Cloudinary**, not through this server (videos are too big for Vercel/Render request limits). The server only signs the upload (`POST /api/admin/uploads/sign`, the API secret never leaves it) and later checks that the file reference it receives really is in our Cloudinary folder. Large files are sent in 6 MB chunks with retries. Limits are Cloudinary free-plan limits: 10 MB per image, 100 MB per video. Unattached uploads (cancelled or replaced) are removed via `POST /api/admin/uploads/discard`. Videos also get a background H.264 MP4 rendition, because iPhone HEVC .mov files do not play in every browser.

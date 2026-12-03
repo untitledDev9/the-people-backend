@@ -23,6 +23,9 @@ import { Settings } from "../models/Settings.js";
 import * as participants from "../services/participantService.js";
 import { adminOverview } from "../services/statsService.js";
 import { getAdminSettings, updateSettings } from "../services/settingsService.js";
+import { Moment } from "../models/Moment.js";
+import * as moments from "../services/momentService.js";
+import { momentInput, momentQuery, momentUpdate } from "../validators/moment.js";
 
 export const adminRouter = Router();
 
@@ -99,7 +102,7 @@ adminRouter.get(
 
 function idParam(raw: string | string[]) {
   const id = Array.isArray(raw) ? raw[0] : raw;
-  if (!isValidObjectId(id)) throw new AppError(400, "Invalid participant id");
+  if (!isValidObjectId(id)) throw new AppError(400, "Invalid id");
   return id;
 }
 
@@ -127,7 +130,8 @@ adminRouter.post(
     if (!isOurPublicId(publicId)) throw new AppError(400, "Not one of our files");
     const inUse =
       (await Participant.exists({ $or: [{ "portrait.publicId": publicId }, { "video.publicId": publicId }] })) ||
-      (await Settings.exists({ "heroImage.publicId": publicId }));
+      (await Settings.exists({ "heroImage.publicId": publicId })) ||
+      (await Moment.exists({ "media.publicId": publicId }));
     if (inUse) throw new AppError(409, "That file is in use");
     await deleteAsset({ url: "", publicId }, kind);
     res.json({ ok: true });
@@ -188,6 +192,37 @@ adminRouter.delete(
   "/participants/:id",
   asyncHandler(async (req, res) => {
     await participants.deleteParticipant(idParam(req.params.id));
+    res.json({ ok: true });
+  }),
+);
+
+/* ---------- Behind-the-scenes moments ---------- */
+
+adminRouter.get(
+  "/moments",
+  asyncHandler(async (req, res) => {
+    res.json(await moments.listMoments(momentQuery.parse(req.query), false));
+  }),
+);
+
+adminRouter.post(
+  "/moments",
+  asyncHandler(async (req, res) => {
+    res.status(201).json(await moments.createMoment(momentInput.parse(req.body)));
+  }),
+);
+
+adminRouter.patch(
+  "/moments/:id",
+  asyncHandler(async (req, res) => {
+    res.json(await moments.updateMoment(idParam(req.params.id), momentUpdate.parse(req.body)));
+  }),
+);
+
+adminRouter.delete(
+  "/moments/:id",
+  asyncHandler(async (req, res) => {
+    await moments.deleteMoment(idParam(req.params.id));
     res.json({ ok: true });
   }),
 );
