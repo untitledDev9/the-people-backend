@@ -118,7 +118,8 @@ adminRouter.get(
 adminRouter.post(
   "/uploads/sign",
   asyncHandler(async (req, res) => {
-    res.json(signUpload(uploadSignInput.parse(req.body).kind));
+    const { kind, size } = uploadSignInput.parse(req.body);
+    res.json(signUpload(kind, size));
   }),
 );
 

@@ -12,7 +12,7 @@ const optionalText = (max: number) => z.string().trim().max(max).optional().defa
 // A file the browser already uploaded straight to Cloudinary (see signUpload).
 const assetInput = z.object({ url: z.string().url().max(600), publicId: z.string().min(1).max(300) });
 
-export const uploadSignInput = z.object({ kind: z.enum(["image", "video"]) });
+export const uploadSignInput = z.object({ kind: z.enum(["image", "video"]), size: z.number().int().positive().optional() });
 export const uploadDiscardInput = z.object({ kind: z.enum(["image", "video"]), publicId: z.string().min(1).max(300) });
 
 export const participantInput = z.object({

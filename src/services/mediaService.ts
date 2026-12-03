@@ -37,21 +37,34 @@ export type MediaKind = "image" | "video";
 const FOLDERS: Record<MediaKind, string> = { image: "portraits", video: "videos" };
 const ROOT = "5000-people";
 
+/** Largest video Cloudinary's free plan will compress while it is being uploaded. */
+const MAX_COMPRESS = 40 * 1024 * 1024;
+/** Compressed videos live here. The client plays them as stored (see videoSources). */
+const COMPRESSED_FOLDER = "c";
+
 /**
  * Signed parameters so the BROWSER can upload straight to Cloudinary. Big videos then never pass
  * through Vercel or this server (both have request-size and memory limits). The API secret never
  * leaves the server; only the signature does.
  */
-export function signUpload(kind: MediaKind) {
+export function signUpload(kind: MediaKind, size?: number) {
   assertConfigured();
   const params: Record<string, string | number> = {
     folder: `${ROOT}/${FOLDERS[kind]}`,
     timestamp: Math.round(Date.now() / 1000),
   };
   if (kind === "video") {
-    // Also prepare a web-safe H.264 MP4 in the background (iPhone HEVC .mov will not play in every browser).
-    params.eager = "f_mp4,vc_h264,q_auto";
-    params.eager_async = "true";
+    if (size !== undefined && size <= MAX_COMPRESS) {
+      // Shrink BEFORE storing, so only a web-ready MP4 (at most 1280px) takes up space.
+      params.folder = `${params.folder}/${COMPRESSED_FOLDER}`;
+      params.transformation = "c_limit,w_1280,h_1280,q_auto,vc_h264";
+      params.format = "mp4";
+    } else {
+      // Too big to compress on the way in: keep the original and prepare a web-safe copy in the
+      // background (iPhone HEVC .mov will not play in every browser).
+      params.eager = "f_mp4,vc_h264,q_auto";
+      params.eager_async = "true";
+    }
   }
   const signature = cloudinary.utils.api_sign_request(params, env.CLOUDINARY_API_SECRET);
   return {
