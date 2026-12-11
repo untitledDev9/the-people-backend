@@ -225,6 +225,41 @@ export async function retryPost(postId: string) {
   await PublishingJob.updateOne({ _id: job._id }, { releasedAt: job.releasedAt ?? new Date(), paused: false });
 }
 
+/**
+ * Posts a published video again, for when it was deleted from the platform. The admin must confirm, because
+ * if the old post is still there it will be posted twice.
+ */
+export async function repostPost(postId: string) {
+  const post = await PlatformPost.findById(postId);
+  if (!post) throw new AppError(404, "Post not found");
+  if (post.status !== "published") throw new AppError(409, "Only a published post can be posted again");
+  const job = await findJob(String(post.job));
+  if (job.removedAt) throw new AppError(409, "Add this video to the queue first");
+  await assertEligible(job.participant, job.videoPublicId);
+
+  const now = new Date();
+  const result = await PlatformPost.updateOne(
+    { _id: post._id, status: "published" },
+    {
+      status: "queued",
+      nextAttemptAt: now,
+      externalId: "",
+      url: "",
+      publishedAt: null,
+      ...fresh,
+      $push: {
+        log: {
+          $each: [{ at: now, message: `Posted again at the admin's request. Previous post: ${post.url || post.externalId || "none"}` }],
+          $slice: -20,
+        },
+      },
+    },
+  );
+  if (!result.matchedCount) throw new AppError(409, "That post changed. Refresh and try again.");
+  // Released now, so it goes out after anything released earlier.
+  await PublishingJob.updateOne({ _id: job._id }, { releasedAt: now, paused: false });
+}
+
 /** For "needs review": the admin checked the platform and found the post there. */
 export async function markPublished(postId: string, url: string) {
   const result = await PlatformPost.updateOne(

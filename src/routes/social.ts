@@ -92,6 +92,12 @@ socialRouter.post("/posts/:id/retry", asyncHandler(async (req, res) => {
   res.json({ ok: true });
 }));
 
+socialRouter.post("/posts/:id/repost", asyncHandler(async (req, res) => {
+  await jobs.repostPost(idParam(req.params.id));
+  void tick();
+  res.json({ ok: true });
+}));
+
 socialRouter.post("/posts/:id/resolve", asyncHandler(async (req, res) => {
   await jobs.markPublished(idParam(req.params.id), resolveInput.parse(req.body).url);
   res.json({ ok: true });

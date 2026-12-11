@@ -84,6 +84,36 @@ async function handleError(post: Post, err: unknown, whilePublishing: boolean) {
   return later(post, "queued", wait, { attempts, lastError: message.slice(0, 500) }, message);
 }
 
+/**
+ * Videos go public in the order they were released, even when an earlier one is slower to finish
+ * processing on the platform. A post waits while an earlier released video is still on its way to the
+ * same platform. Paused and removed videos do not hold anything up.
+ */
+async function waitsForEarlier(post: Post, job: { _id: unknown; releasedAt?: Date | null; participantNumber?: number }) {
+  if (!job.releasedAt) return false;
+  const since = new Date(job.releasedAt.getTime() - 12 * 60 * 60_000);
+  const earlier = await PublishingJob.find({
+    _id: { $ne: job._id },
+    removedAt: null,
+    paused: false,
+    releasedAt: { $gte: since, $lte: job.releasedAt },
+    $or: [
+      { releasedAt: { $lt: job.releasedAt } },
+      { releasedAt: job.releasedAt, participantNumber: { $lt: job.participantNumber ?? 0 } },
+    ],
+  })
+    .select("_id")
+    .lean();
+  if (!earlier.length) return false;
+  return Boolean(
+    await PlatformPost.exists({
+      platform: post.platform,
+      job: { $in: earlier.map((j) => j._id) },
+      status: { $in: ["queued", "processing", "publishing"] },
+    }),
+  );
+}
+
 async function handlePost(post: Post) {
   const platform = post.platform as Platform;
   const label = PLATFORM_LABELS[platform];
@@ -140,6 +170,11 @@ async function handlePost(post: Post) {
         return fail(post, "failed", `${label} did not finish processing the video within two hours.`);
       }
       return later(post, "processing", prepared.retryInMs, { state: prepared.state, processingSince: startedAt });
+    }
+
+    // Keep the order: an earlier video that is still on its way goes public first.
+    if (Date.now() - startedAt.getTime() < MAX_PROCESSING_MS && (await waitsForEarlier(post, job))) {
+      return later(post, "processing", 30_000, { state: prepared.state, processingSince: startedAt }); // same pace as the platform checks, so the earlier video is looked at first
     }
 
     // Record that we are about to post BEFORE posting. If this fails, someone changed the post.

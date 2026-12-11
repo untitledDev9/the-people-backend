@@ -3,6 +3,7 @@ import { PlatformPost } from "../../models/PlatformPost.js";
 import type { ConnectedAccount } from "./accounts.js";
 import { registerProvider } from "./oauth.js";
 import { registerPublisher } from "./registry.js";
+import { sourceForVerticalVideo } from "./vertical.js";
 import { PublishError, type PublishContext, type PrepareResult, type Publisher } from "./types.js";
 
 /**
@@ -25,6 +26,11 @@ const CHUNK = 16 * 256 * 1024;
 /** One prepare() call uploads for at most this long, then carries on next time. The post lock lasts 15 minutes. */
 const UPLOAD_BUDGET_MS = 8 * 60_000;
 const PEOPLE_AND_BLOGS = "22";
+/** Longer than three minutes and YouTube no longer counts it as a Short. */
+const MAX_SHORT_SECONDS = 180;
+
+/** The video file is not ready to be read yet (Cloudinary is still making the vertical copy). Not a failure. */
+class NotReady extends Error {}
 
 type YoutubeState = {
   sessionUri?: string;
@@ -32,6 +38,9 @@ type YoutubeState = {
   total?: number;
   contentType?: string;
   videoId?: string;
+  /** The file that is uploaded: the stored video, or its 9:16 copy when the original is landscape. */
+  sourceUrl?: string;
+  reframed?: boolean;
   /** How many times in a row YouTube said it could not find the uploaded video. */
   missing?: number;
 };
@@ -172,8 +181,9 @@ interface Source {
 }
 
 /** Asks Cloudinary for one byte to learn the file size without downloading it. */
-async function probeSource(url: string): Promise<Source> {
+async function probeSource(url: string, reframed = false): Promise<Source> {
   const res = await send(url, { headers: { Range: "bytes=0-0" } });
+  if (res.status === 423) throw new NotReady(); // Cloudinary is still creating the copy
   if (res.status !== 206 && res.status !== 200) {
     throw new PublishError(res.status >= 500 ? "transient" : "permanent", `The stored video could not be read (HTTP ${res.status}).`);
   }
@@ -183,7 +193,10 @@ async function probeSource(url: string): Promise<Source> {
     res.status === 206
       ? Number(/\/(\d+)\s*$/.exec(res.headers.get("content-range") ?? "")?.[1])
       : Number(res.headers.get("content-length"));
-  if (!total) throw new PublishError("transient", "Could not tell how large the stored video is.");
+  if (!total) {
+    if (reframed) throw new NotReady();
+    throw new PublishError("transient", "Could not tell how large the stored video is.");
+  }
   return { total, contentType: type.startsWith("video/") ? type : "application/octet-stream" };
 }
 
@@ -280,7 +293,16 @@ async function remember(ctx: PublishContext, state: YoutubeState) {
 /** Uploads (or carries on uploading). Returns true once YouTube has the whole file. */
 async function upload(ctx: PublishContext, state: YoutubeState): Promise<boolean> {
   const startedAt = Date.now();
-  const source = await probeSource(ctx.videoUrl);
+  if (!state.sourceUrl) {
+    const chosen = await sourceForVerticalVideo(ctx.videoUrl, ctx.videoPublicId);
+    if (chosen.duration && chosen.duration > MAX_SHORT_SECONDS) {
+      throw new PublishError("permanent", "This video is longer than 3 minutes, so YouTube would not treat it as a Short. Trim it or post it by hand.");
+    }
+    state.sourceUrl = chosen.url;
+    state.reframed = chosen.reframed;
+  }
+  const sourceUrl = state.sourceUrl;
+  const source = await probeSource(sourceUrl, state.reframed);
 
   if (state.sessionUri && state.total !== source.total) {
     // The stored video changed since the upload began. Start again.
@@ -317,7 +339,7 @@ async function upload(ctx: PublishContext, state: YoutubeState): Promise<boolean
     }
     const start = state.offset ?? 0;
     const end = Math.min(start + CHUNK, source.total) - 1;
-    const reply = await sendChunk(ctx, state, start, await readRange(ctx.videoUrl, start, end));
+    const reply = await sendChunk(ctx, state, start, await readRange(sourceUrl, start, end));
 
     if (reply.kind === "done") {
       state.videoId = reply.videoId;
@@ -360,8 +382,13 @@ const youtubePublisher: Publisher = {
   async prepare(ctx): Promise<PrepareResult> {
     const state = { ...ctx.state } as YoutubeState;
 
-    if (!state.videoId && !(await upload(ctx, state))) {
-      return { ready: false, state, retryInMs: 2_000 };
+    if (!state.videoId) {
+      try {
+        if (!(await upload(ctx, state))) return { ready: false, state, retryInMs: 2_000 };
+      } catch (err) {
+        if (err instanceof NotReady) return { ready: false, state, retryInMs: 15_000 };
+        throw err;
+      }
     }
 
     const video = await readVideo(ctx.accessToken, state.videoId!);
