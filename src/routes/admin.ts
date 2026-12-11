@@ -26,6 +26,7 @@ import { getAdminSettings, updateSettings } from "../services/settingsService.js
 import { Moment } from "../models/Moment.js";
 import * as moments from "../services/momentService.js";
 import { momentInput, momentQuery, momentUpdate } from "../validators/moment.js";
+import { socialRouter } from "./social.js";
 
 export const adminRouter = Router();
 
@@ -98,6 +99,8 @@ adminRouter.get(
   }),
 );
 
+adminRouter.use("/social", socialRouter);
+
 /* ---------- Participants ---------- */
 
 function idParam(raw: string | string[]) {
@@ -118,8 +121,8 @@ adminRouter.get(
 adminRouter.post(
   "/uploads/sign",
   asyncHandler(async (req, res) => {
-    const { kind, size } = uploadSignInput.parse(req.body);
-    res.json(signUpload(kind, size));
+    const { kind, size, purpose } = uploadSignInput.parse(req.body);
+    res.json(signUpload(kind, size, purpose === "participant"));
   }),
 );
 

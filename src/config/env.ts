@@ -13,6 +13,20 @@ const schema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().optional().default(""),
   CLOUDINARY_API_KEY: z.string().optional().default(""),
   CLOUDINARY_API_SECRET: z.string().optional().default(""),
+  // Social publishing. Everything is optional: a missing value only disables that part.
+  TOKEN_ENCRYPTION_KEY: z
+    .string()
+    .regex(/^([0-9a-fA-F]{64})?$/, "TOKEN_ENCRYPTION_KEY must be 64 hex characters")
+    .optional()
+    .default(""),
+  CRON_SECRET: z.string().regex(/^(.{24,})?$/, "CRON_SECRET must be at least 24 characters").optional().default(""),
+  PUBLISH_WORKER_ENABLED: z.enum(["", "true", "false"]).optional().default(""),
+  META_APP_ID: z.string().optional().default(""),
+  META_APP_SECRET: z.string().optional().default(""),
+  GOOGLE_CLIENT_ID: z.string().optional().default(""),
+  GOOGLE_CLIENT_SECRET: z.string().optional().default(""),
+  X_CLIENT_ID: z.string().optional().default(""),
+  X_CLIENT_SECRET: z.string().optional().default(""),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -28,6 +42,11 @@ if (!parsed.success) {
 export const env = {
   ...parsed.data,
   isProd: parsed.data.NODE_ENV === "production",
+  // Off by default outside production, so a development server that shares the live database
+  // never posts anything.
+  publishWorkerEnabled: parsed.data.PUBLISH_WORKER_ENABLED
+    ? parsed.data.PUBLISH_WORKER_ENABLED === "true"
+    : parsed.data.NODE_ENV === "production",
   clientOrigins: parsed.data.CLIENT_ORIGIN.split(",").map((s) => s.trim()).filter(Boolean),
   cloudinaryConfigured: Boolean(
     parsed.data.CLOUDINARY_CLOUD_NAME && parsed.data.CLOUDINARY_API_KEY && parsed.data.CLOUDINARY_API_SECRET,

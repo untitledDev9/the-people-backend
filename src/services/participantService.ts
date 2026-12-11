@@ -5,6 +5,7 @@ import { AppError } from "../utils/AppError.js";
 import { formatName } from "../utils/formatName.js";
 import { assertImageSize } from "../middleware/upload.js";
 import { assertOwnAsset, deleteAsset, uploadBuffer, type MediaAsset } from "./mediaService.js";
+import { participantDeleted, participantSaved } from "./publishing/sync.js";
 import type { z } from "zod";
 import type { listQuery, participantInput } from "../validators/participant.js";
 
@@ -246,6 +247,7 @@ export async function createParticipant(input: Input, files: UploadedFiles) {
       video: media.video ?? null,
     };
     const doc = input.participantNumber ? await createWithNumber(data, input.participantNumber) : await createInNextSlot(data);
+    await participantSaved(doc._id, Boolean(media.video));
     return toAdmin(doc.toObject());
   } catch (err) {
     // Only clean up what THIS request uploaded; browser-uploaded files stay so the form can retry.
@@ -291,6 +293,7 @@ export async function updateParticipant(id: string, input: Input, files: Uploade
   }
   // Only remove replaced media once the new state is safely stored.
   if (dropPortrait) await deleteAsset(oldPortrait, "image");
+  await participantSaved(existing._id, dropVideo && oldVideo?.publicId !== media.video?.publicId);
   if (dropVideo) await deleteAsset(oldVideo, "video");
   return toAdmin(existing.toObject());
 }
@@ -303,6 +306,7 @@ export async function setPublished(id: string, isPublished: boolean) {
   }
   p.isPublished = isPublished;
   await p.save();
+  await participantSaved(p._id, false);
   return toAdmin(p.toObject());
 }
 
@@ -320,5 +324,6 @@ export async function logReturning(id: string) {
 export async function deleteParticipant(id: string) {
   const p = await Participant.findByIdAndDelete(id).lean();
   if (!p) throw new AppError(404, "Participant not found");
+  await participantDeleted(p._id);
   await Promise.all([deleteAsset(p.portrait as MediaAsset | null, "image"), deleteAsset(p.video as MediaAsset | null, "video")]);
 }

@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { env } from "./config/env.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 import { adminRouter } from "./routes/admin.js";
+import { cronRouter } from "./routes/cron.js";
 import { publicRouter } from "./routes/public.js";
 
 export function createApp() {
@@ -25,6 +26,7 @@ export function createApp() {
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, cloudinary: env.cloudinaryConfigured });
   });
+  app.use("/api/cron", cronRouter);
   app.use("/api", publicRouter);
   app.use("/api/admin", adminRouter);
 

@@ -57,7 +57,17 @@ Short clips and photos that are not tied to a participant and never take a numbe
 
 ## Uploads
 
-Photos and videos go **straight from the browser to Cloudinary**, not through this server (videos are too big for Vercel/Render request limits). The server only signs the upload (`POST /api/admin/uploads/sign`, the API secret never leaves it) and later checks that the file reference it receives really is in our Cloudinary folder. Large files are sent in 6 MB chunks with retries. Limits are Cloudinary free-plan limits: 10 MB per image, 100 MB per video. Unattached uploads (cancelled or replaced) are removed via `POST /api/admin/uploads/discard`. Videos up to 40 MB are compressed to an H.264 MP4 (at most 1280px) **before** they are stored, in `videos/c/`, and the original is not kept in Cloudinary, so keep your own copies. Larger videos are too big to compress on the way in on the free plan: the original is stored and a web-safe MP4 is made in the background.
+Photos and videos go **straight from the browser to Cloudinary**, not through this server (videos are too big for Vercel/Render request limits). The server only signs the upload (`POST /api/admin/uploads/sign`, the API secret never leaves it) and later checks that the file reference it receives really is in our Cloudinary folder. Large files are sent in 6 MB chunks with retries. Limits are Cloudinary free-plan limits: 10 MB per image, 100 MB per video. Unattached uploads (cancelled or replaced) are removed via `POST /api/admin/uploads/discard`. Participant videos keep their original (in `videos/o/`), with a compressed copy made for the website. Moment videos up to 40 MB are compressed to an H.264 MP4 (at most 1280px) **before** they are stored, in `videos/c/`, and the original is not kept in Cloudinary, so keep your own copies. Larger videos are too big to compress on the way in on the free plan: the original is stored and a web-safe MP4 is made in the background.
+
+## Social publishing
+
+Participant videos can be queued for Instagram Reels, Facebook Reels, YouTube Shorts and X. **The platform integrations are not built yet.** The queue, scheduling, captions, retries and token storage are, so videos wait until an account can be connected.
+
+- A newly uploaded participant video is queued automatically. It is only sent when the profile is published and consent is confirmed.
+- The queue releases one video per interval (default 60 minutes). Each platform has its own status and retry.
+- A post whose outcome is unknown is marked "needs review" and never retried automatically.
+- The worker runs inside the API (`src/services/publishing/`) and keeps all its state in MongoDB.
+- Free hosting sleeps when idle. Set `CRON_SECRET` and have a scheduler (for example cron-job.org) call `GET /api/cron/tick` every 5 minutes with the header `Authorization: Bearer <CRON_SECRET>`.
 
 ## Privacy and consent
 

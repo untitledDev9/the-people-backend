@@ -41,20 +41,28 @@ const ROOT = "5000-people";
 const MAX_COMPRESS = 40 * 1024 * 1024;
 /** Compressed videos live here. The client plays them as stored (see videoSources). */
 const COMPRESSED_FOLDER = "c";
+/** Videos stored untouched live here, with a smaller copy for the website made alongside. */
+const ORIGINAL_FOLDER = "o";
+/** Must match WEB_COPY in the client's lib/media.ts, or the website makes a second copy. */
+const WEB_COPY = "c_limit,w_1280,h_1280,f_mp4,vc_h264,q_auto";
 
 /**
  * Signed parameters so the BROWSER can upload straight to Cloudinary. Big videos then never pass
  * through Vercel or this server (both have request-size and memory limits). The API secret never
  * leaves the server; only the signature does.
  */
-export function signUpload(kind: MediaKind, size?: number) {
+export function signUpload(kind: MediaKind, size?: number, keepOriginal = false) {
   assertConfigured();
   const params: Record<string, string | number> = {
     folder: `${ROOT}/${FOLDERS[kind]}`,
     timestamp: Math.round(Date.now() / 1000),
   };
   if (kind === "video") {
-    if (size !== undefined && size <= MAX_COMPRESS) {
+    if (keepOriginal) {
+      params.folder = `${params.folder}/${ORIGINAL_FOLDER}`;
+      params.eager = WEB_COPY;
+      params.eager_async = "true";
+    } else if (size !== undefined && size <= MAX_COMPRESS) {
       // Shrink BEFORE storing, so only a web-ready MP4 (at most 1280px) takes up space.
       params.folder = `${params.folder}/${COMPRESSED_FOLDER}`;
       params.transformation = "c_limit,w_1280,h_1280,q_auto,vc_h264";
