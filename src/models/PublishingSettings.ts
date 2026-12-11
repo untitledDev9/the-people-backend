@@ -3,6 +3,15 @@ import { PLATFORMS } from "../services/social/types.js";
 
 export const DEFAULT_TEMPLATES = {
   instagram:
+    "Meet {name}, another incredible person on my journey to meeting 5,000 unique people! ❤️\nPerson #{number}.\n📍 {location}",
+  facebook: "Another introduction, another connection! Meet {name}.\nPerson #{number} out of 5,000. ❤️",
+  youtube: "Meet {name} | Person #{number} | The 5,000 People Project\n#5000PeopleProject #Shorts",
+  x: "Meet {name}, Person #{number} out of 5,000. One introduction at a time. ❤️\n#5000PeopleProject",
+};
+
+/** The templates before the name was added. A saved template that still equals one of these was never customised. */
+export const OLD_DEFAULT_TEMPLATES = {
+  instagram:
     "Meet another incredible person on my journey to meeting 5,000 unique people! ❤️\nPerson #{number}.\n📍 {location}",
   facebook: "Another introduction, another connection!\nPerson #{number} out of 5,000. ❤️",
   youtube: "Meet Person #{number} | The 5,000 People Project\n#5000PeopleProject #Shorts",

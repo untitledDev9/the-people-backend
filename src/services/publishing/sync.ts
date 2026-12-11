@@ -4,7 +4,7 @@ import { Participant } from "../../models/Participant.js";
 import { loadPublishingSettings } from "../../models/PublishingSettings.js";
 import { formatName } from "../../utils/formatName.js";
 import { aiConfigured, applyAiCaptions } from "./ai.js";
-import { renderCaption } from "./captions.js";
+import { captionFor } from "./captions.js";
 import { cancelPosts, enqueue } from "./jobs.js";
 import type { Platform } from "../social/types.js";
 
@@ -57,7 +57,7 @@ export const participantSaved = (participantId: unknown, videoChanged: boolean) 
       for (const post of posts) {
         // An AI caption stays as written, unless the name it was written for has changed.
         if (post.captionSource === "ai" && !renamed) continue;
-        const caption = renderCaption(settings.captionTemplates![post.platform as Platform], {
+        const caption = captionFor(post.platform as Platform, settings.captionTemplates![post.platform as Platform], {
           number: p.participantNumber,
           name: formatName(p.displayName),
           location: p.location,

@@ -5,7 +5,7 @@ import { loadPublishingSettings } from "../../models/PublishingSettings.js";
 import { AppError } from "../../utils/AppError.js";
 import { formatName } from "../../utils/formatName.js";
 import { aiConfigured, applyAiCaptions } from "./ai.js";
-import { captionProblem, renderCaption } from "./captions.js";
+import { captionFor, captionProblem } from "./captions.js";
 import { PLATFORMS, type Platform, type PostStatus } from "../social/types.js";
 
 /** Posts an admin action or a cancellation may still change. Never "publishing" or "published". */
@@ -79,7 +79,7 @@ export async function enqueue(participantId: string, opts: EnqueueOptions = {}) 
         $setOnInsert: {
           job: job._id,
           status: job.releasedAt ? "queued" : "pending",
-          caption: renderCaption(settings.captionTemplates![platform], varsOf(participant)),
+          caption: captionFor(platform, settings.captionTemplates![platform], varsOf(participant)),
         },
       },
       { upsert: true },
@@ -191,7 +191,7 @@ export async function updateJob(jobId: string, input: { captions?: Partial<Recor
             videoPublicId: job.videoPublicId,
             platform,
             status,
-            caption: renderCaption(settings.captionTemplates![platform], varsOf(participant)),
+            caption: captionFor(platform, settings.captionTemplates![platform], varsOf(participant)),
           });
         } else if (post?.status === "cancelled") {
           await PlatformPost.updateOne({ _id: post._id }, { status, nextAttemptAt: new Date(), ...fresh });

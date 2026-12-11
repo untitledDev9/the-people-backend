@@ -23,6 +23,31 @@ export function renderCaption(template: string, vars: CaptionVars): string {
     .trim();
 }
 
+/** Whether the caption already mentions the person, ignoring capital letters and extra spaces. */
+export function includesName(caption: string, name: string): boolean {
+  const flat = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  return !name.trim() || flat(caption).includes(flat(name));
+}
+
+/**
+ * Every post names the person. A caption that already does is left alone; one that does not (for example
+ * from a template without {name}) gets "Meet <name>" added, in the title for YouTube.
+ */
+export function ensureName(platform: Platform, caption: string, name: string): string {
+  if (includesName(caption, name)) return caption;
+  if (platform === "youtube") {
+    const [first = "", ...rest] = caption.split("\n");
+    const title = `Meet ${name} | ${first}`.trim();
+    // A title has room for 100 characters. If the name makes it too long, the old title moves to the description.
+    return title.length <= 100 ? [title, ...rest].join("\n") : [`Meet ${name}`, first, ...rest].join("\n");
+  }
+  return `Meet ${name}!\n${caption}`;
+}
+
+/** A caption made from a template, with the person's name guaranteed. */
+export const captionFor = (platform: Platform, template: string, vars: CaptionVars) =>
+  ensureName(platform, renderCaption(template, vars), vars.name);
+
 /** X counts most emoji and non-Latin characters as two, and every link as 23. */
 export function xLength(text: string): number {
   const withLinks = text.replace(/https?:\/\/\S+/g, "x".repeat(23));

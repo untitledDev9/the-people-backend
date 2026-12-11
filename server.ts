@@ -1,10 +1,12 @@
 import { createApp } from "./src/app.js";
 import { connectDb } from "./src/config/db.js";
 import { env } from "./src/config/env.js";
+import { addNamesToCaptions } from "./src/services/publishing/migrate.js";
 import { startPublishingWorker } from "./src/services/publishing/runner.js";
 
 async function main() {
   await connectDb();
+  await addNamesToCaptions().catch((err) => console.error("Caption name upgrade failed:", err));
   const app = createApp();
   startPublishingWorker();
   app.listen(env.PORT, () => {
