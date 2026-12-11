@@ -20,8 +20,8 @@ const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const API = "https://www.googleapis.com/youtube/v3";
 const UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos";
 
-/** Chunks must be a multiple of 256 KiB. Eight MiB keeps memory low on a small server. */
-const CHUNK = 32 * 256 * 1024;
+/** Chunks must be a multiple of 256 KiB. Four MiB keeps memory low and lets the dashboard show progress often. */
+const CHUNK = 16 * 256 * 1024;
 /** One prepare() call uploads for at most this long, then carries on next time. The post lock lasts 15 minutes. */
 const UPLOAD_BUDGET_MS = 8 * 60_000;
 const PEOPLE_AND_BLOGS = "22";

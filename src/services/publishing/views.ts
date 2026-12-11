@@ -31,6 +31,18 @@ async function estimates() {
   return out;
 }
 
+/** What the dashboard shows while a post is on its way: how much has been uploaded, or what the platform is doing. */
+function progressOf(post: { status: string; state?: unknown }) {
+  if (!["queued", "processing", "publishing"].includes(post.status)) return null;
+  const s = (post.state ?? {}) as { offset?: number; total?: number; videoId?: string };
+  if (s.videoId) return { stage: "processing" as const, percent: null, bytesDone: null, bytesTotal: null };
+  if (s.total) {
+    const done = Math.min(s.offset ?? 0, s.total);
+    return { stage: "uploading" as const, percent: Math.floor((done / s.total) * 100), bytesDone: done, bytesTotal: s.total };
+  }
+  return null;
+}
+
 async function toViews(jobs: any[]) {
   const [posts, people, when] = await Promise.all([
     PlatformPost.find({ job: { $in: jobs.map((j) => j._id) } }).lean(),
@@ -61,6 +73,7 @@ async function toViews(jobs: any[]) {
           status: p.status,
           caption: p.caption,
           captionSource: (p.captionSource ?? "template") as string,
+          progress: progressOf(p),
           url: p.url,
           publishedAt: p.publishedAt,
           nextAttemptAt: p.nextAttemptAt,
