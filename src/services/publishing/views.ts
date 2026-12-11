@@ -5,6 +5,7 @@ import { loadPublishingSettings } from "../../models/PublishingSettings.js";
 import { env } from "../../config/env.js";
 import { formatName } from "../../utils/formatName.js";
 import { listAccounts } from "../social/accounts.js";
+import { aiConfigured, bulkStatus } from "./ai.js";
 import { PLATFORMS, type PostStatus } from "../social/types.js";
 
 const OPEN: PostStatus[] = ["pending", "queued", "processing", "publishing", "failed", "requires_reconnection", "needs_review"];
@@ -59,6 +60,7 @@ async function toViews(jobs: any[]) {
           platform: p.platform,
           status: p.status,
           caption: p.caption,
+          captionSource: (p.captionSource ?? "template") as string,
           url: p.url,
           publishedAt: p.publishedAt,
           nextAttemptAt: p.nextAttemptAt,
@@ -150,6 +152,7 @@ export async function publishingOverview() {
     paused: settings.paused,
     intervalMinutes: settings.intervalMinutes,
     workerEnabled: env.publishWorkerEnabled,
+    ai: { configured: aiConfigured(), enabled: settings.aiEnabled, bulk: bulkStatus() },
     next: next ?? null,
   };
 }

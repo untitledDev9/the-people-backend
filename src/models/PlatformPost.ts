@@ -11,6 +11,8 @@ const platformPostSchema = new Schema(
     status: { type: String, enum: POST_STATUSES, default: "pending" },
     caption: { type: String, default: "", maxlength: 6000 },
     captionEdited: { type: Boolean, default: false },
+    /** Where the caption came from: the template, the AI, or an admin typing it. */
+    captionSource: { type: String, enum: ["template", "ai", "manual"], default: "template" },
     attempts: { type: Number, default: 0 },
     nextAttemptAt: { type: Date, default: () => new Date() },
     // A worker holds a post for a limited time, so two workers can never send the same one.

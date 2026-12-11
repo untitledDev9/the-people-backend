@@ -7,12 +7,14 @@ import { disconnectAccount, listAccounts, saveAccount } from "../services/social
 import { providerById, providerForPlatform, readState, signState } from "../services/social/oauth.js";
 import { missingConfig } from "../services/social/registry.js";
 import { PLATFORM_LABELS } from "../services/social/types.js";
+import { AiError, aiConfigured, draftCaptions, rewriteWaiting } from "../services/publishing/ai.js";
 import * as jobs from "../services/publishing/jobs.js";
 import { tick } from "../services/publishing/runner.js";
 import { listJobs, listUnqueued, publishingOverview } from "../services/publishing/views.js";
 import { AppError } from "../utils/AppError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import {
+  aiDraftInput,
   createJobsInput,
   jobActionInput,
   jobListQuery,
@@ -39,6 +41,9 @@ const settingsView = async () => {
     holdMinutes: s.holdMinutes,
     defaultPlatforms: s.defaultPlatforms,
     captionTemplates: s.captionTemplates,
+    aiEnabled: s.aiEnabled,
+    aiBrief: s.aiBrief,
+    aiConfigured: aiConfigured(),
   };
 };
 
@@ -90,6 +95,22 @@ socialRouter.post("/posts/:id/retry", asyncHandler(async (req, res) => {
 socialRouter.post("/posts/:id/resolve", asyncHandler(async (req, res) => {
   await jobs.markPublished(idParam(req.params.id), resolveInput.parse(req.body).url);
   res.json({ ok: true });
+}));
+
+// A suggestion for the caption editor. Nothing is saved.
+socialRouter.post("/jobs/:id/ai-captions", asyncHandler(async (req, res) => {
+  const { platforms } = aiDraftInput.parse(req.body ?? {});
+  try {
+    res.json(await draftCaptions(idParam(req.params.id), platforms ?? []));
+  } catch (err) {
+    if (err instanceof AiError) throw new AppError(err.kind === "rate_limit" ? 429 : 502, err.message);
+    throw err;
+  }
+}));
+
+// Writes AI captions for every waiting video that still has template captions. Runs in the background.
+socialRouter.post("/ai/rewrite-waiting", asyncHandler(async (_req, res) => {
+  res.status(202).json(await rewriteWaiting());
 }));
 
 socialRouter.get("/settings", asyncHandler(async (_req, res) => {

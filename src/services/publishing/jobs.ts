@@ -4,6 +4,7 @@ import { Participant } from "../../models/Participant.js";
 import { loadPublishingSettings } from "../../models/PublishingSettings.js";
 import { AppError } from "../../utils/AppError.js";
 import { formatName } from "../../utils/formatName.js";
+import { aiConfigured, applyAiCaptions } from "./ai.js";
 import { captionProblem, renderCaption } from "./captions.js";
 import { PLATFORMS, type Platform, type PostStatus } from "../social/types.js";
 
@@ -83,6 +84,15 @@ export async function enqueue(participantId: string, opts: EnqueueOptions = {}) 
       },
       { upsert: true },
     );
+  }
+
+  // Captions start as the template, then the AI rewrites them when it is switched on. If it fails, the
+  // template captions are used as they are.
+  if (aiConfigured()) {
+    const writing = applyAiCaptions(String(job._id)).catch((err) =>
+      console.error("AI captions failed, the templates are used:", err instanceof Error ? err.message : err),
+    );
+    if (opts.mode === "now") await writing; // going out immediately, so wait for it
   }
 
   if (opts.mode === "now") await publishNow(String(job._id));
@@ -196,7 +206,7 @@ export async function updateJob(jobId: string, input: { captions?: Partial<Recor
     // A post that is going out or already out keeps the caption it was sent with.
     await PlatformPost.updateOne(
       { job: job._id, platform: platform as Platform, status: { $nin: ["publishing", "published", "needs_review"] } },
-      { caption: caption!.trim(), captionEdited: true, state: {}, ...unlocked },
+      { caption: caption!.trim(), captionEdited: true, captionSource: "manual", state: {}, ...unlocked },
     );
   }
 }

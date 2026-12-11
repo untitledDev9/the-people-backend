@@ -3,6 +3,7 @@ import { PlatformPost } from "../../models/PlatformPost.js";
 import { Participant } from "../../models/Participant.js";
 import { loadPublishingSettings } from "../../models/PublishingSettings.js";
 import { formatName } from "../../utils/formatName.js";
+import { aiConfigured, applyAiCaptions } from "./ai.js";
 import { renderCaption } from "./captions.js";
 import { cancelPosts, enqueue } from "./jobs.js";
 import type { Platform } from "../social/types.js";
@@ -45,6 +46,7 @@ export const participantSaved = (participantId: unknown, videoChanged: boolean) 
     // Keep names and untouched captions in step with the profile.
     const jobs = await PublishingJob.find({ participant: p._id, removedAt: null });
     for (const job of jobs) {
+      const renamed = job.participantName !== formatName(p.displayName);
       job.set({ participantName: formatName(p.displayName), blockedReason: "" });
       await job.save();
       const posts = await PlatformPost.find({
@@ -53,13 +55,18 @@ export const participantSaved = (participantId: unknown, videoChanged: boolean) 
         status: { $in: ["pending", "queued", "failed", "requires_reconnection"] },
       });
       for (const post of posts) {
+        // An AI caption stays as written, unless the name it was written for has changed.
+        if (post.captionSource === "ai" && !renamed) continue;
         const caption = renderCaption(settings.captionTemplates![post.platform as Platform], {
           number: p.participantNumber,
           name: formatName(p.displayName),
           location: p.location,
           event: p.eventName,
         });
-        await PlatformPost.updateOne({ _id: post._id }, { caption });
+        await PlatformPost.updateOne({ _id: post._id }, { caption, captionSource: "template" });
+      }
+      if (renamed && aiConfigured()) {
+        void applyAiCaptions(String(job._id)).catch((err) => console.error("AI captions failed:", err instanceof Error ? err.message : err));
       }
     }
   });

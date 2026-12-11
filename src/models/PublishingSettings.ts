@@ -9,6 +9,12 @@ export const DEFAULT_TEMPLATES = {
   x: "Person #{number} out of 5,000. One introduction at a time. ❤️\n#5000PeopleProject",
 };
 
+/** What the AI is told about the project. Editable in the dashboard. */
+export const DEFAULT_BRIEF = `The 5,000 People Project (tagline: "No Introduction Needed") is a documentary project. The creator is meeting 5,000 unique people, one introduction at a time. Each person is filmed in a short video and numbered in order: Person #0001, #0002 and so on, out of 5,000. The slogan is "5,000 people. 5,000 stories. One journey."
+The captions are written by the creator, in the first person, to introduce one new person to followers.
+Tone: warm, genuine, curious and grateful. Celebrate meeting the person without exaggeration. No clickbait, no sales language, no pressure to follow or share.
+Always keep the hashtag #5000PeopleProject.`;
+
 const publishingSettingsSchema = new Schema(
   {
     key: { type: String, default: "main", unique: true },
@@ -23,6 +29,8 @@ const publishingSettingsSchema = new Schema(
       youtube: { type: String, default: DEFAULT_TEMPLATES.youtube },
       x: { type: String, default: DEFAULT_TEMPLATES.x },
     },
+    aiEnabled: { type: Boolean, default: true },
+    aiBrief: { type: String, default: DEFAULT_BRIEF, maxlength: 4000 },
     /** When the queue last let a video go. The next one waits a full interval after this. */
     lastReleaseAt: { type: Date, default: null },
   },
@@ -37,5 +45,6 @@ export async function loadPublishingSettings() {
     { $setOnInsert: { key: "main" } },
     { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
   ).lean();
-  return doc!;
+  // Settings saved before the AI existed do not have these fields yet.
+  return { ...doc!, aiEnabled: doc!.aiEnabled ?? true, aiBrief: doc!.aiBrief || DEFAULT_BRIEF };
 }

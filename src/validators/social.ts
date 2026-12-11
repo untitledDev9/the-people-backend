@@ -31,6 +31,8 @@ export const jobActionInput = z.discriminatedUnion("action", [
   z.object({ action: z.enum(["publish_now", "queue", "pause", "resume", "remove"]) }),
 ]);
 
+export const aiDraftInput = z.object({ platforms: platforms.optional() });
+
 export const resolveInput = z.object({
   url: z.union([z.literal(""), z.string().trim().url().max(500).regex(/^https:/i, "Use the https link")]).default(""),
 });
@@ -41,6 +43,8 @@ export const publishingSettingsInput = z
     paused: z.boolean(),
     autoEnqueue: z.boolean(),
     holdMinutes: z.number().int().min(0).max(1440),
+    aiEnabled: z.boolean(),
+    aiBrief: z.string().trim().min(20, "Tell the AI a little about the project").max(4000),
     defaultPlatforms: platforms.pipe(z.array(platformInput).min(1, "Choose at least one platform")),
     captionTemplates: z.object({
       instagram: caption.min(1, "Captions cannot be empty"),
