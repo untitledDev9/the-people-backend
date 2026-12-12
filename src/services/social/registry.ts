@@ -9,7 +9,7 @@ export const getPublisher = (platform: Platform) => publishers.get(platform);
 
 /** Server environment variables each platform needs before it can be connected. */
 const REQUIRED_ENV: Record<Platform, (keyof typeof env)[]> = {
-  instagram: ["META_APP_ID", "META_APP_SECRET", "TOKEN_ENCRYPTION_KEY"],
+  instagram: ["META_APP_ID", "META_APP_SECRET", "META_LOGIN_CONFIG_ID", "TOKEN_ENCRYPTION_KEY"],
   facebook: ["META_APP_ID", "META_APP_SECRET", "TOKEN_ENCRYPTION_KEY"],
   youtube: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "TOKEN_ENCRYPTION_KEY"],
   x: ["X_CLIENT_ID", "X_CLIENT_SECRET", "TOKEN_ENCRYPTION_KEY"],

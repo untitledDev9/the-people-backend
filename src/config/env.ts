@@ -23,6 +23,7 @@ const schema = z.object({
   PUBLISH_WORKER_ENABLED: z.enum(["", "true", "false"]).optional().default(""),
   META_APP_ID: z.string().optional().default(""),
   META_APP_SECRET: z.string().optional().default(""),
+  META_LOGIN_CONFIG_ID: z.string().optional().default(""),
   GOOGLE_CLIENT_ID: z.string().optional().default(""),
   GOOGLE_CLIENT_SECRET: z.string().optional().default(""),
   X_CLIENT_ID: z.string().optional().default(""),
