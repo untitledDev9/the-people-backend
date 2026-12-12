@@ -13,7 +13,7 @@ const MAX_PROCESSING_MS = 2 * 60 * 60_000;
 const BACKOFF_MINUTES = [1, 5, 15, 60];
 
 /** Posts per rolling 24 hours that each platform accepts. X is limited by credits instead. */
-export const DAILY_LIMIT: Partial<Record<Platform, number>> = { instagram: 50, facebook: 30, youtube: 100 };
+export const DAILY_LIMIT: Partial<Record<Platform, number>> = { instagram: 50, facebook: 30, youtube: 100, threads: 200 };
 
 type Post = NonNullable<Awaited<ReturnType<typeof claim>>>;
 

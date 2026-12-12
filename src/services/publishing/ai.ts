@@ -24,18 +24,26 @@ export function requireAi() {
   if (!aiConfigured()) throw new AppError(503, "Add GROQ_API_KEY to the server to write captions with AI.");
 }
 
-/** What each platform needs. The AI is asked for less than the hard limits so it never lands on them. */
+/**
+ * What each platform needs. The AI is asked for less than the hard limits so it never lands on them.
+ * Hashtags work differently on each platform, so each guide says how to use them there.
+ */
 const GUIDE: Record<Platform, string> = {
   instagram:
-    "Instagram Reel caption. Warm and personal, 2 to 4 short lines, at most 450 characters. A few emoji are welcome. 3 to 6 hashtags in total, including #5000PeopleProject.",
+    "Instagram Reel caption. Warm and personal, 2 to 4 short lines, at most 450 characters. A few emoji are welcome. Hashtags go on their own last line: 4 to 6 in total, mixing the project tags (#5000PeopleProject, #NoIntroductionNeeded) with 2 or 3 relevant, specific ones that fit meeting a stranger, conversations, storytelling or the place (a tag for person.location is fine when a location is given). Avoid generic reach-bait tags (#love, #follow, #viral, #fyp).",
   facebook:
-    "Facebook Reel caption. Friendly and conversational, 2 to 3 short lines, at most 350 characters. At most 3 hashtags, including #5000PeopleProject.",
+    "Facebook Reel caption. Friendly and conversational, 2 to 3 short lines, at most 350 characters. Facebook people read sentences, not tag lists: use at most 2 hashtags, #5000PeopleProject and optionally one more, at the very end.",
   youtube:
-    'YouTube Short. The FIRST line is the video title: at most 90 characters, and it must include the person\u2019s name and "Person #NNNN" (the number given). Then a line break, then 1 or 2 sentences, then a final line of hashtags that includes #5000PeopleProject and #Shorts. Never use the characters < or >.',
+    'YouTube Short. The FIRST line is the video title: at most 90 characters, and it must include the person\u2019s name and "Person #NNNN" (the number given). Then a line break, then 1 or 2 sentences that help people searching for this kind of video, then a final line of 3 to 5 hashtags that includes #5000PeopleProject and #Shorts. The first hashtags appear above the title, so put the most relevant first. Never use the characters < or >.',
+  threads:
+    "Threads post. Short, conversational, like something said out loud: at most 280 characters. Threads treats only ONE hashtag as a topic, so use exactly one, #5000PeopleProject, at the end. Do not add any other hashtag.",
 };
 
+/** The most hashtags a caption may have on each platform, whatever the AI was told. */
+const MAX_TAGS: Record<Platform, number> = { instagram: 8, facebook: 3, youtube: 6, threads: 1 };
+
 /** Longer than this and a caption is rejected, even where the platform itself would accept it. */
-const LONGEST: Record<Platform, number> = { instagram: 900, facebook: 700, youtube: 1200 };
+const LONGEST: Record<Platform, number> = { instagram: 900, facebook: 700, youtube: 1200, threads: 400 };
 
 export class AiError extends Error {
   constructor(
@@ -101,6 +109,9 @@ function check(platform: Platform, raw: unknown, numberTag: string, name: string
   if (!text) return { text, problem: "It was empty" };
   if (!text.includes(numberTag)) return { text, problem: `It must contain "${numberTag}" exactly` };
   if (!includesName(text, name)) return { text, problem: `It must include the person's name "${name}" exactly as given` };
+  // "#0001" is the person's number, not a hashtag.
+  const tags = new Set((text.match(/#[\p{L}\p{N}_]+/gu) ?? []).map((tag) => tag.toLowerCase()).filter((tag) => tag !== numberTag.toLowerCase())).size;
+  if (tags > MAX_TAGS[platform]) return { text, problem: `It uses ${tags} hashtags; ${PLATFORM_LABELS[platform]} should have at most ${MAX_TAGS[platform]}` };
   if (/[{}]/.test(text)) return { text, problem: "It contains leftover curly brackets" };
   if (!text.toLowerCase().includes(HASHTAG.toLowerCase())) {
     text += `\n${HASHTAG}`;
@@ -133,6 +144,8 @@ Rules:
 - Write as the creator of the project, in the first person. Vary the opening and the wording so the captions do not all sound the same.
 - Every caption must contain the number exactly as given in "person.number" with a leading # (for example #0007).
 - Follow each platform's length and hashtag guidance strictly. Shorter is better than too long.
+- Hashtags: use them the way each platform's guidance says, and only ones that are honest and relevant. Never use a hashtag that states or guesses something about the person (their nationality, religion, health, age, looks), and never a tag that is only there to chase reach. Do not repeat the same extra hashtags on every caption; keep the project tags and vary the rest.
+- When "recent_results" is present, look at the hashtags too: notice which hashtags and how many appear on the better-performing captions of the same platform, and lean that way.
 - If "recent_results" is present, it lists earlier captions of this project (with the person blanked out as {name}, {number}, {location}) and how each performed. Study it and write the new caption to do better: lean towards the openings, lengths, tone, emoji and hashtag habits that got more views, likes and comments. Do not copy an earlier caption. Small numbers are noisy, so never over-fit to one result. Never mention statistics in a caption.
 - Reply with JSON only: a single object whose keys are exactly the platform names requested, each value being the final caption as plain text (use \\n for line breaks).`;
 

@@ -4,6 +4,7 @@ import type { ConnectedAccount } from "./accounts.js";
 import { registerProvider } from "./oauth.js";
 import { registerPublisher } from "./registry.js";
 import { sourceForVerticalVideo } from "./vertical.js";
+import { NotReady, classify as classifyGraph, fileIsReady, readError, send, type ReadError } from "./graph.js";
 import { PublishError, type PostStats, type PrepareResult, type Publisher } from "./types.js";
 
 /**
@@ -22,9 +23,6 @@ const SCOPES = ["instagram_basic", "instagram_content_publish"];
 const MIN_SECONDS = 3;
 const MAX_SECONDS = 15 * 60;
 
-/** The video file is not ready to be read yet (Cloudinary is still making the vertical copy). Not a failure. */
-class NotReady extends Error {}
-
 type InstagramState = {
   sourceUrl?: string;
   reframed?: boolean;
@@ -34,48 +32,7 @@ type InstagramState = {
 
 /* ---------- Errors ---------- */
 
-interface GraphError {
-  error?: { message?: string; type?: string; code?: number; error_subcode?: number; is_transient?: boolean; error_user_msg?: string };
-}
-
-async function readError(res: Response): Promise<{ message: string; code: number; subcode: number; transient: boolean }> {
-  let body: GraphError = {};
-  try {
-    body = (await res.json()) as GraphError;
-  } catch {
-    /* not JSON */
-  }
-  const e = body.error ?? {};
-  return {
-    message: (e.error_user_msg || e.message || res.statusText || `HTTP ${res.status}`).slice(0, 300),
-    code: e.code ?? 0,
-    subcode: e.error_subcode ?? 0,
-    transient: e.is_transient === true,
-  };
-}
-
-/** Meta's error codes, grouped by what to do about them. */
-function classify(res: Response, e: Awaited<ReturnType<typeof readError>>, what: string): PublishError {
-  const text = `${what}: ${e.message}${e.code ? ` (code ${e.code}${e.subcode ? `/${e.subcode}` : ""})` : ""}`.slice(0, 400);
-  if (e.code === 190 || e.code === 102 || res.status === 401) {
-    return new PublishError("auth", `${text}. Reconnect Instagram.`);
-  }
-  if (e.code === 10 || e.code === 283 || (e.code >= 200 && e.code <= 299)) {
-    return new PublishError("auth", `${text}. Reconnect Instagram and allow every permission.`);
-  }
-  if ([4, 17, 32, 613].includes(e.code) || res.status === 429) return new PublishError("rate_limit", text, 30 * 60_000);
-  if (e.code === 9007 || e.transient || e.code === 1 || e.code === 2 || res.status >= 500) return new PublishError("transient", text);
-  return new PublishError("permanent", text);
-}
-
-/** Network failures and timeouts before a reply are worth retrying (for requests that post nothing). */
-async function send(url: string, init: RequestInit, timeoutMs = 60_000): Promise<Response> {
-  try {
-    return await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs), redirect: "manual" });
-  } catch (err) {
-    throw new PublishError("transient", `Could not reach ${new URL(url).hostname}: ${err instanceof Error ? err.message : String(err)}`);
-  }
-}
+const classify = (res: Response, e: ReadError, what: string) => classifyGraph(res, e, what, "Instagram");
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
@@ -138,17 +95,6 @@ registerProvider({
 });
 
 /* ---------- The video file ---------- */
-
-/** Instagram downloads the video itself, so the address must already answer. Cloudinary makes the 9:16 copy on first request. */
-async function fileIsReady(url: string, reframed: boolean): Promise<void> {
-  const res = await send(url, { headers: { Range: "bytes=0-0" } });
-  void res.body?.cancel();
-  if (res.status === 423) throw new NotReady();
-  if (res.status !== 206 && res.status !== 200) {
-    if (reframed && res.status < 500) throw new NotReady();
-    throw new PublishError(res.status >= 500 ? "transient" : "permanent", `The stored video could not be read (HTTP ${res.status}).`);
-  }
-}
 
 async function remember(postId: string, state: InstagramState) {
   await PlatformPost.updateOne({ _id: postId, status: { $in: ["queued", "processing"] } }, { $set: { state } });

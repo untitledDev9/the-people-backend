@@ -100,6 +100,30 @@ export async function usableAccount(platform: Platform) {
   return { accountId: account.accountId, accessToken, meta: (account.meta ?? {}) as Record<string, unknown> };
 }
 
+/**
+ * Sign-ins that last weeks (Threads) are renewed while they still have time left, so they never lapse just
+ * because nothing happened to be posted near the end. Safe to call often.
+ */
+export async function renewEarly(now = new Date()) {
+  for (const platform of PLATFORMS) {
+    const publisher = getPublisher(platform);
+    if (!publisher?.refresh || !publisher.refreshEarlyMs) continue;
+    const account = await SocialAccount.findOne({ platform, status: "connected" }).select("+accessToken +refreshToken");
+    if (!account?.refreshToken || !account.tokenExpiresAt) continue;
+    if (account.tokenExpiresAt.getTime() > now.getTime() + publisher.refreshEarlyMs) continue;
+    try {
+      const fresh = await publisher.refresh(decrypt(account.refreshToken));
+      account.accessToken = encrypt(fresh.accessToken);
+      if (fresh.refreshToken) account.refreshToken = encrypt(fresh.refreshToken);
+      account.tokenExpiresAt = fresh.expiresAt;
+      await account.save();
+    } catch (err) {
+      if (err instanceof PublishError && err.kind === "auth") await markAccountBroken(platform, "expired", err.message);
+      else console.error(`Renewing the ${platform} sign-in failed:`, err instanceof Error ? err.message : err);
+    }
+  }
+}
+
 /** What the dashboard shows. Contains no tokens. */
 export async function listAccounts() {
   const accounts = await SocialAccount.find().lean();

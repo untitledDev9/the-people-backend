@@ -4,9 +4,10 @@ import { PublishingJob } from "../../models/PublishingJob.js";
 import { loadPublishingSettings } from "../../models/PublishingSettings.js";
 import { env } from "../../config/env.js";
 import { formatName } from "../../utils/formatName.js";
-import { listAccounts } from "../social/accounts.js";
+import { listAccounts, readyPlatforms } from "../social/accounts.js";
+import { blocking, platformsBehind, type StepRules } from "./scheduler.js";
 import { aiConfigured, bulkStatus } from "./ai.js";
-import { PLATFORMS, type PostStatus } from "../social/types.js";
+import { PLATFORMS, type Platform, type PostStatus } from "../social/types.js";
 
 const OPEN: PostStatus[] = ["pending", "queued", "processing", "publishing", "failed", "requires_reconnection", "needs_review"];
 const WAITING: PostStatus[] = ["pending", "queued", "processing", "publishing"];
@@ -41,6 +42,24 @@ function progressOf(post: { status: string; state?: unknown }) {
     return { stage: "uploading" as const, percent: Math.floor((done / s.total) * 100), bytesDone: done, bytesTotal: s.total };
   }
   return null;
+}
+
+/** Whether all connected platforms are at the same video, and which ones are catching up. */
+async function stepStatus(settings: StepRules) {
+  const behind = await platformsBehind([...(await readyPlatforms())]);
+  const holding = blocking(behind, settings);
+  return {
+    enabled: settings.keepInStep,
+    maxBehind: settings.maxBehind,
+    /** True while new videos are waiting for a platform to catch up. */
+    holding: holding.length > 0,
+    behind: Object.entries(behind).map(([platform, numbers]) => ({
+      platform: platform as Platform,
+      count: numbers!.length,
+      numbers: numbers!.slice(0, 12),
+      holdsQueue: holding.includes(platform as Platform),
+    })),
+  };
 }
 
 async function toViews(jobs: any[]) {
@@ -164,6 +183,7 @@ export async function publishingOverview() {
     failed: problems,
     accounts,
     paused: settings.paused,
+    inStep: await stepStatus(settings),
     intervalMinutes: settings.intervalMinutes,
     workerEnabled: env.publishWorkerEnabled,
     ai: { configured: aiConfigured(), enabled: settings.aiEnabled, bulk: bulkStatus() },

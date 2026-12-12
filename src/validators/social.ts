@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_TEMPLATES } from "../models/PublishingSettings.js";
 import { PLATFORMS } from "../services/social/types.js";
 
 export const platformInput = z.enum(PLATFORMS);
@@ -21,7 +22,7 @@ export const createJobsInput = z.object({
 export const jobUpdateInput = z.object({
   platforms: platforms.pipe(z.array(platformInput).min(1, "Choose at least one platform")).optional(),
   captions: z
-    .object({ instagram: caption, facebook: caption, youtube: caption })
+    .object({ instagram: caption, facebook: caption, youtube: caption, threads: caption })
     .partial()
     .optional(),
 });
@@ -43,6 +44,9 @@ export const publishingSettingsInput = z
     paused: z.boolean(),
     autoEnqueue: z.boolean(),
     holdMinutes: z.number().int().min(0).max(1440),
+    keepInStep: z.boolean(),
+    maxBehind: z.number().int().min(0, "Cannot be negative").max(50),
+    stepIgnore: platforms,
     aiEnabled: z.boolean(),
     aiBrief: z.string().trim().min(20, "Tell the AI a little about the project").max(4000),
     defaultPlatforms: platforms.pipe(z.array(platformInput).min(1, "Choose at least one platform")),
@@ -50,6 +54,7 @@ export const publishingSettingsInput = z
       instagram: caption.min(1, "Captions cannot be empty"),
       facebook: caption.min(1, "Captions cannot be empty"),
       youtube: caption.min(1, "Captions cannot be empty"),
+      threads: caption.min(1, "Captions cannot be empty").default(DEFAULT_TEMPLATES.threads),
     }),
   })
   .partial();

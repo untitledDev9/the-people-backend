@@ -1,10 +1,11 @@
 import { Schema, model } from "mongoose";
-import { PLATFORMS } from "../services/social/types.js";
+import { PLATFORMS, type Platform } from "../services/social/types.js";
 
 export const DEFAULT_TEMPLATES = {
   instagram:
     "Meet {name}, another incredible person on my journey to meeting 5,000 unique people! ❤️\nPerson #{number}.\n📍 {location}",
   facebook: "Another introduction, another connection! Meet {name}.\nPerson #{number} out of 5,000. ❤️",
+  threads: "Meet {name}, Person #{number} out of 5,000. One introduction at a time. ❤️\n#5000PeopleProject",
   youtube: "Meet {name} | Person #{number} | The 5,000 People Project\n#5000PeopleProject #Shorts",
 };
 
@@ -34,7 +35,14 @@ const publishingSettingsSchema = new Schema(
       instagram: { type: String, default: DEFAULT_TEMPLATES.instagram },
       facebook: { type: String, default: DEFAULT_TEMPLATES.facebook },
       youtube: { type: String, default: DEFAULT_TEMPLATES.youtube },
+      threads: { type: String, default: DEFAULT_TEMPLATES.threads },
     },
+    /** A new video is only released once every connected platform has posted all the earlier ones. */
+    keepInStep: { type: Boolean, default: true },
+    /** How many videos a platform may still owe before a new video is released. 0 means fully in step. */
+    maxBehind: { type: Number, default: 0, min: 0, max: 50 },
+    /** Platforms that never hold the queue back, however far behind they are. */
+    stepIgnore: { type: [{ type: String, enum: PLATFORMS }], default: () => [] },
     aiEnabled: { type: Boolean, default: true },
     aiBrief: { type: String, default: DEFAULT_BRIEF, maxlength: 4000 },
     /** When the queue last let a video go. The next one waits a full interval after this. */
@@ -54,5 +62,7 @@ export async function loadPublishingSettings() {
   // Settings saved before the AI existed do not have these fields yet.
   // Platforms that were removed from the product (X) may still be saved in old settings.
   const defaultPlatforms = (doc!.defaultPlatforms as string[]).filter((p) => (PLATFORMS as readonly string[]).includes(p));
-  return { ...doc!, defaultPlatforms, aiEnabled: doc!.aiEnabled ?? true, aiBrief: doc!.aiBrief || DEFAULT_BRIEF };
+  // Templates saved before a platform existed are missing it.
+  const captionTemplates = { ...DEFAULT_TEMPLATES, ...(doc!.captionTemplates ?? {}) };
+  return { ...doc!, defaultPlatforms, captionTemplates, keepInStep: doc!.keepInStep ?? true, maxBehind: doc!.maxBehind ?? 0, stepIgnore: (doc!.stepIgnore ?? []) as Platform[], aiEnabled: doc!.aiEnabled ?? true, aiBrief: doc!.aiBrief || DEFAULT_BRIEF };
 }

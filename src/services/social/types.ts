@@ -1,10 +1,11 @@
-export const PLATFORMS = ["instagram", "facebook", "youtube"] as const;
+export const PLATFORMS = ["instagram", "facebook", "youtube", "threads"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export const PLATFORM_LABELS: Record<Platform, string> = {
   instagram: "Instagram",
   facebook: "Facebook",
   youtube: "YouTube",
+  threads: "Threads",
 };
 
 export const POST_STATUSES = [
@@ -45,6 +46,8 @@ export interface PostStats {
 }
 
 export interface Publisher {
+  /** Renew the sign-in when it has less than this long left, even if nobody is posting. For tokens that last weeks. */
+  refreshEarlyMs?: number;
   /** Views, likes and comments for posts that are already public. Keyed by the platform's own id. Read-only. */
   stats?(accessToken: string, externalIds: string[]): Promise<Record<string, PostStats>>;
   /** Upload and wait for processing. Must be safe to run again: nothing becomes public here. */

@@ -49,6 +49,8 @@ export async function refreshStats(now = new Date()) {
 
 export interface PastResult {
   caption: string;
+  /** The hashtags it used, listed on their own so they are easy to compare. */
+  hashtags: string[];
   views?: number;
   likes?: number;
   comments?: number;
@@ -92,6 +94,7 @@ export async function pastResults(platforms: Platform[], now = new Date()): Prom
       const s = post.stats!;
       return {
         caption: caption.slice(0, 400),
+        hashtags: [...new Set(caption.match(/#[\p{L}\p{N}_]+/gu) ?? [])].filter((tag) => tag !== "#{number}"),
         ...(s.views != null ? { views: s.views } : {}),
         ...(s.likes != null ? { likes: s.likes } : {}),
         ...(s.comments != null ? { comments: s.comments } : {}),

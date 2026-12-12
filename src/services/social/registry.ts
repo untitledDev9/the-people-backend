@@ -11,6 +11,7 @@ export const getPublisher = (platform: Platform) => publishers.get(platform);
 const REQUIRED_ENV: Record<Platform, (keyof typeof env)[]> = {
   instagram: ["META_APP_ID", "META_APP_SECRET", "META_LOGIN_CONFIG_ID", "TOKEN_ENCRYPTION_KEY"],
   facebook: ["META_APP_ID", "META_APP_SECRET", "TOKEN_ENCRYPTION_KEY"],
+  threads: ["THREADS_APP_ID", "THREADS_APP_SECRET", "TOKEN_ENCRYPTION_KEY"],
   youtube: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "TOKEN_ENCRYPTION_KEY"],
 };
 

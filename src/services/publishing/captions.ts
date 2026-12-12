@@ -51,6 +51,10 @@ export const captionFor = (platform: Platform, template: string, vars: CaptionVa
 /** Why a platform would reject this caption, or null when it is fine. */
 export function captionProblem(platform: Platform, caption: string): string | null {
   if (!caption.trim()) return "The caption is empty.";
+  if (platform === "threads") {
+    // Threads counts emoji by their size in bytes, not as one character.
+    if (Buffer.byteLength(caption, "utf8") > 500) return "Threads posts are limited to 500 characters (emoji count as more).";
+  }
   if (platform === "instagram") {
     if (caption.length > 2200) return "Instagram captions are limited to 2,200 characters.";
     if ((caption.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0) > 30) return "Instagram allows at most 30 hashtags.";

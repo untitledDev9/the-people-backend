@@ -24,6 +24,8 @@ const schema = z.object({
   META_APP_ID: z.string().optional().default(""),
   META_APP_SECRET: z.string().optional().default(""),
   META_LOGIN_CONFIG_ID: z.string().optional().default(""),
+  THREADS_APP_ID: z.string().optional().default(""),
+  THREADS_APP_SECRET: z.string().optional().default(""),
   GOOGLE_CLIENT_ID: z.string().optional().default(""),
   GOOGLE_CLIENT_SECRET: z.string().optional().default(""),
   // Groq writes the captions. Without a key, the caption templates are used as they are.

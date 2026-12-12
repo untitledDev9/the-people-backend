@@ -1,6 +1,7 @@
 import { env } from "../../config/env.js";
 import "../social/index.js"; // registers the platform integrations
 import { releaseDue } from "./scheduler.js";
+import { renewEarly } from "../social/accounts.js";
 import { refreshStats } from "./stats.js";
 import { processDue } from "./worker.js";
 
@@ -19,6 +20,7 @@ export async function tick() {
     // Reading numbers must never get in the way of posting, so it comes last and has its own pace.
     if (Date.now() - lastStats > STATS_EVERY_MS) {
       lastStats = Date.now();
+      await renewEarly().catch((err) => console.error("Sign-in renewal failed:", err));
       await refreshStats().catch((err) => console.error("Statistics refresh failed:", err));
     }
   } catch (err) {
