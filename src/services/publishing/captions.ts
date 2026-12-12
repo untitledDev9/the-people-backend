@@ -48,23 +48,9 @@ export function ensureName(platform: Platform, caption: string, name: string): s
 export const captionFor = (platform: Platform, template: string, vars: CaptionVars) =>
   ensureName(platform, renderCaption(template, vars), vars.name);
 
-/** X counts most emoji and non-Latin characters as two, and every link as 23. */
-export function xLength(text: string): number {
-  const withLinks = text.replace(/https?:\/\/\S+/g, "x".repeat(23));
-  let length = 0;
-  for (const { segment } of new Intl.Segmenter().segment(withLinks)) {
-    const code = segment.codePointAt(0)!;
-    const light =
-      code <= 4351 || (code >= 8192 && code <= 8205) || (code >= 8208 && code <= 8223) || (code >= 8242 && code <= 8247);
-    length += light && !/\p{Extended_Pictographic}/u.test(segment) ? 1 : 2;
-  }
-  return length;
-}
-
 /** Why a platform would reject this caption, or null when it is fine. */
 export function captionProblem(platform: Platform, caption: string): string | null {
   if (!caption.trim()) return "The caption is empty.";
-  if (platform === "x") return xLength(caption) > 280 ? "X captions are limited to 280 characters." : null;
   if (platform === "instagram") {
     if (caption.length > 2200) return "Instagram captions are limited to 2,200 characters.";
     if ((caption.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0) > 30) return "Instagram allows at most 30 hashtags.";

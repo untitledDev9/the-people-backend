@@ -4,7 +4,7 @@ import type { ConnectedAccount } from "./accounts.js";
 import { registerProvider } from "./oauth.js";
 import { registerPublisher } from "./registry.js";
 import { sourceForVerticalVideo } from "./vertical.js";
-import { PublishError, type PrepareResult, type Publisher } from "./types.js";
+import { PublishError, type PostStats, type PrepareResult, type Publisher } from "./types.js";
 
 /**
  * Instagram Reels, through Meta's "Instagram API with Unified Login" (Facebook Login for Business).
@@ -246,6 +246,28 @@ const instagramPublisher: Publisher = {
     }
     return { externalId: posted.id, url };
   },
+};
+
+/**
+ * Likes and comments come with instagram_basic. Views need the instagram_manage_insights permission, which this
+ * app does not ask for, so they stay empty unless that is added later.
+ */
+instagramPublisher.stats = async (accessToken, ids) => {
+  const out: Record<string, PostStats> = {};
+  for (const id of ids) {
+    const res = await send(`${GRAPH}/${id}?fields=like_count,comments_count`, { headers: bearer(accessToken) });
+    if (!res.ok) throw classify(res, await readError(res), "Reading Instagram statistics");
+    const m = (await res.json()) as { like_count?: number; comments_count?: number };
+    let views: number | null = null;
+    try {
+      const ins = await send(`${GRAPH}/${id}/insights?metric=views`, { headers: bearer(accessToken) });
+      if (ins.ok) views = ((await ins.json()) as { data?: { values?: { value?: number }[] }[] }).data?.[0]?.values?.[0]?.value ?? null;
+    } catch {
+      /* views are optional */
+    }
+    out[id] = { views, likes: m.like_count ?? null, comments: m.comments_count ?? null };
+  }
+  return out;
 };
 
 registerPublisher("instagram", instagramPublisher);

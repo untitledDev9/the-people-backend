@@ -1,11 +1,10 @@
-export const PLATFORMS = ["instagram", "facebook", "youtube", "x"] as const;
+export const PLATFORMS = ["instagram", "facebook", "youtube"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export const PLATFORM_LABELS: Record<Platform, string> = {
   instagram: "Instagram",
   facebook: "Facebook",
   youtube: "YouTube",
-  x: "X",
 };
 
 export const POST_STATUSES = [
@@ -38,7 +37,16 @@ export type PrepareResult =
   | { ready: true; state: Record<string, unknown> }
   | { ready: false; state: Record<string, unknown>; retryInMs: number };
 
+/** How a published post is doing. A number is null when the platform does not give it. */
+export interface PostStats {
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+}
+
 export interface Publisher {
+  /** Views, likes and comments for posts that are already public. Keyed by the platform's own id. Read-only. */
+  stats?(accessToken: string, externalIds: string[]): Promise<Record<string, PostStats>>;
   /** Upload and wait for processing. Must be safe to run again: nothing becomes public here. */
   prepare(ctx: PublishContext): Promise<PrepareResult>;
   /**

@@ -24,6 +24,19 @@ const platformPostSchema = new Schema(
     url: { type: String, default: "" },
     publishedAt: { type: Date, default: null },
     lastError: { type: String, default: "" },
+    /** Latest numbers from the platform, refreshed every few hours after publishing. */
+    stats: {
+      type: new Schema(
+        {
+          views: { type: Number, default: null },
+          likes: { type: Number, default: null },
+          comments: { type: Number, default: null },
+          fetchedAt: { type: Date, default: null },
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
     log: { type: [new Schema({ at: Date, message: String }, { _id: false })], default: [] },
   },
   { timestamps: true, minimize: false },

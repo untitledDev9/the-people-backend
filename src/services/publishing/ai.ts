@@ -7,6 +7,7 @@ import { AppError } from "../../utils/AppError.js";
 import { formatName } from "../../utils/formatName.js";
 import { PLATFORMS, PLATFORM_LABELS, type Platform } from "../social/types.js";
 import { captionProblem, includesName } from "./captions.js";
+import { pastResults } from "./stats.js";
 
 /**
  * Captions written by Groq. The AI only ever receives the person's name, number and location, plus the
@@ -31,11 +32,10 @@ const GUIDE: Record<Platform, string> = {
     "Facebook Reel caption. Friendly and conversational, 2 to 3 short lines, at most 350 characters. At most 3 hashtags, including #5000PeopleProject.",
   youtube:
     'YouTube Short. The FIRST line is the video title: at most 90 characters, and it must include the person\u2019s name and "Person #NNNN" (the number given). Then a line break, then 1 or 2 sentences, then a final line of hashtags that includes #5000PeopleProject and #Shorts. Never use the characters < or >.',
-  x: "X post. At most 240 characters in total, hashtags included. At most 2 hashtags, one of them #5000PeopleProject.",
 };
 
 /** Longer than this and a caption is rejected, even where the platform itself would accept it. */
-const LONGEST: Record<Platform, number> = { instagram: 900, facebook: 700, youtube: 1200, x: 280 };
+const LONGEST: Record<Platform, number> = { instagram: 900, facebook: 700, youtube: 1200 };
 
 export class AiError extends Error {
   constructor(
@@ -103,7 +103,7 @@ function check(platform: Platform, raw: unknown, numberTag: string, name: string
   if (!includesName(text, name)) return { text, problem: `It must include the person's name "${name}" exactly as given` };
   if (/[{}]/.test(text)) return { text, problem: "It contains leftover curly brackets" };
   if (!text.toLowerCase().includes(HASHTAG.toLowerCase())) {
-    text += platform === "x" ? ` ${HASHTAG}` : `\n${HASHTAG}`;
+    text += `\n${HASHTAG}`;
   }
   if (text.length > LONGEST[platform]) return { text, problem: `It is ${text.length} characters, too long` };
   const problem = captionProblem(platform, text);
@@ -133,12 +133,17 @@ Rules:
 - Write as the creator of the project, in the first person. Vary the opening and the wording so the captions do not all sound the same.
 - Every caption must contain the number exactly as given in "person.number" with a leading # (for example #0007).
 - Follow each platform's length and hashtag guidance strictly. Shorter is better than too long.
+- If "recent_results" is present, it lists earlier captions of this project (with the person blanked out as {name}, {number}, {location}) and how each performed. Study it and write the new caption to do better: lean towards the openings, lengths, tone, emoji and hashtag habits that got more views, likes and comments. Do not copy an earlier caption. Small numbers are noisy, so never over-fit to one result. Never mention statistics in a caption.
 - Reply with JSON only: a single object whose keys are exactly the platform names requested, each value being the final caption as plain text (use \\n for line breaks).`;
+
+  // How earlier captions performed. Failing to read it must never stop a caption from being written.
+  const past = await pastResults(todo).catch(() => ({}) as Awaited<ReturnType<typeof pastResults>>);
 
   for (let attempt = 0; attempt < 2 && todo.length; attempt++) {
     const request = {
       person: { number: padded, name: person.name, ...(person.location ? { location: person.location } : {}) },
       platforms: Object.fromEntries(todo.map((p) => [p, GUIDE[p]])),
+      ...(todo.some((p) => past[p]?.length) ? { recent_results: Object.fromEntries(todo.filter((p) => past[p]?.length).map((p) => [p, past[p]])) } : {}),
       ...(attempt > 0 ? { fixThese: Object.fromEntries(todo.map((p) => [p, feedback[p]])) } : {}),
     };
 

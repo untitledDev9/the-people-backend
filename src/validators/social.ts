@@ -21,7 +21,7 @@ export const createJobsInput = z.object({
 export const jobUpdateInput = z.object({
   platforms: platforms.pipe(z.array(platformInput).min(1, "Choose at least one platform")).optional(),
   captions: z
-    .object({ instagram: caption, facebook: caption, youtube: caption, x: caption })
+    .object({ instagram: caption, facebook: caption, youtube: caption })
     .partial()
     .optional(),
 });
@@ -50,7 +50,6 @@ export const publishingSettingsInput = z
       instagram: caption.min(1, "Captions cannot be empty"),
       facebook: caption.min(1, "Captions cannot be empty"),
       youtube: caption.min(1, "Captions cannot be empty"),
-      x: caption.min(1, "Captions cannot be empty"),
     }),
   })
   .partial();

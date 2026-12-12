@@ -4,7 +4,7 @@ import type { ConnectedAccount } from "./accounts.js";
 import { registerProvider } from "./oauth.js";
 import { registerPublisher } from "./registry.js";
 import { sourceForVerticalVideo } from "./vertical.js";
-import { PublishError, type PublishContext, type PrepareResult, type Publisher } from "./types.js";
+import { PublishError, type PostStats, type PublishContext, type PrepareResult, type Publisher } from "./types.js";
 
 /**
  * YouTube Shorts.
@@ -436,6 +436,21 @@ const youtubePublisher: Publisher = {
       throw new PublishError("permanent", "YouTube did not make the video public. Check the video in YouTube Studio.");
     }
     return { externalId: id, url: `https://www.youtube.com/shorts/${id}` };
+  },
+
+  async stats(accessToken, ids) {
+    const out: Record<string, PostStats> = {};
+    for (let i = 0; i < ids.length; i += 50) {
+      const batch = ids.slice(i, i + 50);
+      const res = await send(`${API}/videos?part=statistics&id=${batch.map(encodeURIComponent).join(",")}`, { headers: bearer(accessToken) });
+      if (!res.ok) throw await failure(res, "Reading YouTube statistics");
+      const items = ((await res.json()) as { items?: { id: string; statistics?: Record<string, string> }[] }).items ?? [];
+      for (const v of items) {
+        const n = (key: string) => (v.statistics?.[key] === undefined ? null : Number(v.statistics[key]));
+        out[v.id] = { views: n("viewCount"), likes: n("likeCount"), comments: n("commentCount") };
+      }
+    }
+    return out;
   },
 
   async refresh(refreshToken) {

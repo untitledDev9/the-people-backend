@@ -74,6 +74,7 @@ async function toViews(jobs: any[]) {
           caption: p.caption,
           captionSource: (p.captionSource ?? "template") as string,
           progress: progressOf(p),
+          stats: p.stats ? { views: p.stats.views ?? null, likes: p.stats.likes ?? null, comments: p.stats.comments ?? null } : null,
           url: p.url,
           publishedAt: p.publishedAt,
           nextAttemptAt: p.nextAttemptAt,

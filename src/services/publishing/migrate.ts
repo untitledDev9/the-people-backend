@@ -1,4 +1,5 @@
 import { PlatformPost } from "../../models/PlatformPost.js";
+import { SocialAccount } from "../../models/SocialAccount.js";
 import { PublishingJob } from "../../models/PublishingJob.js";
 import { Participant } from "../../models/Participant.js";
 import {
@@ -56,5 +57,21 @@ export async function addNamesToCaptions() {
   }
   if (updated || Object.keys(changed).length) {
     console.log(`Social publishing: added names to ${updated} waiting caption(s), ${Object.keys(changed).length} template(s) updated`);
+  }
+}
+
+/**
+ * X was removed from the product (posts to X are made by hand). Takes what is left of it out of the database,
+ * and is safe to repeat. Nothing was ever published to X from here, so there is nothing to keep.
+ */
+export async function removeX() {
+  const posts = await PlatformPost.collection.deleteMany({ platform: "x" });
+  const accounts = await SocialAccount.collection.deleteMany({ platform: "x" });
+  const settings = await PublishingSettings.collection.updateOne(
+    { key: "main" },
+    { $pull: { defaultPlatforms: "x" } as never, $unset: { "captionTemplates.x": "" } },
+  );
+  if (posts.deletedCount || accounts.deletedCount || settings.modifiedCount) {
+    console.log(`Social publishing: removed X (${posts.deletedCount} waiting post(s), ${accounts.deletedCount} account(s))`);
   }
 }

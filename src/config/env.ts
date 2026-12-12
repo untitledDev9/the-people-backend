@@ -26,8 +26,6 @@ const schema = z.object({
   META_LOGIN_CONFIG_ID: z.string().optional().default(""),
   GOOGLE_CLIENT_ID: z.string().optional().default(""),
   GOOGLE_CLIENT_SECRET: z.string().optional().default(""),
-  X_CLIENT_ID: z.string().optional().default(""),
-  X_CLIENT_SECRET: z.string().optional().default(""),
   // Groq writes the captions. Without a key, the caption templates are used as they are.
   GROQ_API_KEY: z.string().optional().default(""),
   GROQ_MODEL: z.string().optional().default("openai/gpt-oss-120b"),

@@ -6,7 +6,6 @@ export const DEFAULT_TEMPLATES = {
     "Meet {name}, another incredible person on my journey to meeting 5,000 unique people! ❤️\nPerson #{number}.\n📍 {location}",
   facebook: "Another introduction, another connection! Meet {name}.\nPerson #{number} out of 5,000. ❤️",
   youtube: "Meet {name} | Person #{number} | The 5,000 People Project\n#5000PeopleProject #Shorts",
-  x: "Meet {name}, Person #{number} out of 5,000. One introduction at a time. ❤️\n#5000PeopleProject",
 };
 
 /** The templates before the name was added. A saved template that still equals one of these was never customised. */
@@ -15,7 +14,6 @@ export const OLD_DEFAULT_TEMPLATES = {
     "Meet another incredible person on my journey to meeting 5,000 unique people! ❤️\nPerson #{number}.\n📍 {location}",
   facebook: "Another introduction, another connection!\nPerson #{number} out of 5,000. ❤️",
   youtube: "Meet Person #{number} | The 5,000 People Project\n#5000PeopleProject #Shorts",
-  x: "Person #{number} out of 5,000. One introduction at a time. ❤️\n#5000PeopleProject",
 };
 
 /** What the AI is told about the project. Editable in the dashboard. */
@@ -36,7 +34,6 @@ const publishingSettingsSchema = new Schema(
       instagram: { type: String, default: DEFAULT_TEMPLATES.instagram },
       facebook: { type: String, default: DEFAULT_TEMPLATES.facebook },
       youtube: { type: String, default: DEFAULT_TEMPLATES.youtube },
-      x: { type: String, default: DEFAULT_TEMPLATES.x },
     },
     aiEnabled: { type: Boolean, default: true },
     aiBrief: { type: String, default: DEFAULT_BRIEF, maxlength: 4000 },
@@ -55,5 +52,7 @@ export async function loadPublishingSettings() {
     { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
   ).lean();
   // Settings saved before the AI existed do not have these fields yet.
-  return { ...doc!, aiEnabled: doc!.aiEnabled ?? true, aiBrief: doc!.aiBrief || DEFAULT_BRIEF };
+  // Platforms that were removed from the product (X) may still be saved in old settings.
+  const defaultPlatforms = (doc!.defaultPlatforms as string[]).filter((p) => (PLATFORMS as readonly string[]).includes(p));
+  return { ...doc!, defaultPlatforms, aiEnabled: doc!.aiEnabled ?? true, aiBrief: doc!.aiBrief || DEFAULT_BRIEF };
 }
