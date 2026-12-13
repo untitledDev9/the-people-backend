@@ -7,6 +7,7 @@ import { formatName } from "../../utils/formatName.js";
 import { listAccounts, readyPlatforms } from "../social/accounts.js";
 import { blocking, platformsBehind, type StepRules } from "./scheduler.js";
 import { aiConfigured, bulkStatus } from "./ai.js";
+import { missingCounts } from "./catchup.js";
 import { PLATFORMS, type Platform, type PostStatus } from "../social/types.js";
 
 const OPEN: PostStatus[] = ["pending", "queued", "processing", "publishing", "failed", "requires_reconnection", "needs_review"];
@@ -83,6 +84,7 @@ async function toViews(jobs: any[]) {
       paused: job.paused as boolean,
       removed: Boolean(job.removedAt),
       note: job.blockedReason as string,
+      research: (job.research ?? null) as { at: Date; summary: string; changed: string[]; compared: number; error: string } | null,
       posts: posts
         .filter((p) => String(p.job) === String(job._id))
         .sort((a, b) => PLATFORMS.indexOf(a.platform) - PLATFORMS.indexOf(b.platform))
@@ -184,6 +186,8 @@ export async function publishingOverview() {
     accounts,
     paused: settings.paused,
     inStep: await stepStatus(settings),
+    /** Earlier videos each connected platform does not have a post for yet. */
+    catchUp: await missingCounts(),
     intervalMinutes: settings.intervalMinutes,
     workerEnabled: env.publishWorkerEnabled,
     ai: { configured: aiConfigured(), enabled: settings.aiEnabled, bulk: bulkStatus() },

@@ -2,6 +2,7 @@ import { env } from "../../config/env.js";
 import "../social/index.js"; // registers the platform integrations
 import { releaseDue } from "./scheduler.js";
 import { renewEarly } from "../social/accounts.js";
+import { researchNext } from "./research.js";
 import { refreshStats } from "./stats.js";
 import { processDue } from "./worker.js";
 
@@ -15,6 +16,8 @@ export async function tick() {
   if (!env.publishWorkerEnabled || running) return;
   running = true;
   try {
+    // The AI studies the next video shortly before it goes out. It can never hold up posting for long.
+    await researchNext().catch((err) => console.error("AI research failed:", err));
     await releaseDue();
     await processDue();
     // Reading numbers must never get in the way of posting, so it comes last and has its own pace.

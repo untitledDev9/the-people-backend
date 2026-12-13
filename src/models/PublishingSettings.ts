@@ -1,6 +1,21 @@
 import { Schema, model } from "mongoose";
 import { PLATFORMS, type Platform } from "../services/social/types.js";
 
+/** What the AI has worked out about what makes this project's videos do well. */
+export interface Playbook {
+  summary: string;
+  rules: string[];
+  avoid: string[];
+  confidence: "low" | "medium" | "high";
+  updatedAt: Date;
+  /** How many of this project's own results it studied, and how many other videos it compared against. */
+  ownCount: number;
+  outsideCount: number;
+  /** Other videos used for comparison, kept so they need not be searched for again straight away. */
+  outside: { title: string; tags: string[]; views: number; likes: number; comments: number; ageDays: number }[];
+  outsideAt: Date | null;
+}
+
 export const DEFAULT_TEMPLATES = {
   instagram:
     "Meet {name}, another incredible person on my journey to meeting 5,000 unique people! ❤️\nPerson #{number}.\n📍 {location}",
@@ -45,6 +60,11 @@ const publishingSettingsSchema = new Schema(
     stepIgnore: { type: [{ type: String, enum: PLATFORMS }], default: () => [] },
     aiEnabled: { type: Boolean, default: true },
     aiBrief: { type: String, default: DEFAULT_BRIEF, maxlength: 4000 },
+    /** Shortly before a video goes out, the AI studies earlier results and similar videos and rewrites its captions. */
+    researchEnabled: { type: Boolean, default: true },
+    researchLeadMinutes: { type: Number, default: 10, min: 1, max: 120 },
+    /** What the AI has learned so far. Rebuilt every few hours, and kept so it is not paid for again for every video. */
+    aiPlaybook: { type: Schema.Types.Mixed, default: null },
     /** When the queue last let a video go. The next one waits a full interval after this. */
     lastReleaseAt: { type: Date, default: null },
   },
@@ -64,5 +84,5 @@ export async function loadPublishingSettings() {
   const defaultPlatforms = (doc!.defaultPlatforms as string[]).filter((p) => (PLATFORMS as readonly string[]).includes(p));
   // Templates saved before a platform existed are missing it.
   const captionTemplates = { ...DEFAULT_TEMPLATES, ...(doc!.captionTemplates ?? {}) };
-  return { ...doc!, defaultPlatforms, captionTemplates, keepInStep: doc!.keepInStep ?? true, maxBehind: doc!.maxBehind ?? 0, stepIgnore: (doc!.stepIgnore ?? []) as Platform[], aiEnabled: doc!.aiEnabled ?? true, aiBrief: doc!.aiBrief || DEFAULT_BRIEF };
+  return { ...doc!, defaultPlatforms, captionTemplates, keepInStep: doc!.keepInStep ?? true, maxBehind: doc!.maxBehind ?? 0, stepIgnore: (doc!.stepIgnore ?? []) as Platform[], aiEnabled: doc!.aiEnabled ?? true, aiBrief: doc!.aiBrief || DEFAULT_BRIEF, researchEnabled: doc!.researchEnabled ?? true, researchLeadMinutes: doc!.researchLeadMinutes ?? 10, aiPlaybook: (doc!.aiPlaybook ?? null) as Playbook | null };
 }

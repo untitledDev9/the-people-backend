@@ -15,7 +15,7 @@ const CHANGEABLE: PostStatus[] = ["pending", "queued", "processing", "failed", "
 const unlocked = { lockId: null, lockedUntil: null };
 const fresh = { ...unlocked, attempts: 0, state: {}, lastError: "", processingSince: null };
 
-const varsOf = (p: any) => ({
+export const varsOf = (p: any) => ({
   number: p.participantNumber as number,
   name: formatName(p.displayName),
   location: p.location as string,

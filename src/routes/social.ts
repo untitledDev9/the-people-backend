@@ -3,18 +3,22 @@ import { isValidObjectId } from "mongoose";
 import { PublishingSettings, loadPublishingSettings } from "../models/PublishingSettings.js";
 import { env } from "../config/env.js";
 import "../services/social/index.js";
-import { disconnectAccount, listAccounts, saveAccount } from "../services/social/accounts.js";
+import { disconnectAccount, listAccounts, readyPlatforms, saveAccount } from "../services/social/accounts.js";
 import { providerById, providerForPlatform, readState, signState } from "../services/social/oauth.js";
 import { missingConfig } from "../services/social/registry.js";
 import { PLATFORM_LABELS } from "../services/social/types.js";
-import { AiError, aiConfigured, draftCaptions, rewriteWaiting } from "../services/publishing/ai.js";
+import { AiError, aiConfigured, draftCaptions, requireAi, rewriteWaiting } from "../services/publishing/ai.js";
 import * as jobs from "../services/publishing/jobs.js";
+import { catchUp } from "../services/publishing/catchup.js";
+import { getPlaybook, researchJob } from "../services/publishing/research.js";
+import { recentActivity } from "../services/publishing/activity.js";
 import { tick } from "../services/publishing/runner.js";
 import { listJobs, listUnqueued, publishingOverview } from "../services/publishing/views.js";
 import { AppError } from "../utils/AppError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import {
   aiDraftInput,
+  catchUpInput,
   createJobsInput,
   jobActionInput,
   jobListQuery,
@@ -45,6 +49,9 @@ const settingsView = async () => {
     defaultPlatforms: s.defaultPlatforms,
     captionTemplates: s.captionTemplates,
     aiEnabled: s.aiEnabled,
+    researchEnabled: s.researchEnabled,
+    researchLeadMinutes: s.researchLeadMinutes,
+    playbook: s.aiPlaybook,
     aiBrief: s.aiBrief,
     aiConfigured: aiConfigured(),
   };
@@ -52,6 +59,12 @@ const settingsView = async () => {
 
 socialRouter.get("/overview", asyncHandler(async (_req, res) => {
   res.json(await publishingOverview());
+}));
+
+socialRouter.get("/activity", asyncHandler(async (req, res) => {
+  const raw = typeof req.query.since === "string" ? new Date(req.query.since) : null;
+  const since = raw && !Number.isNaN(raw.getTime()) ? raw : null;
+  res.json(await recentActivity(since));
 }));
 
 socialRouter.get("/jobs", asyncHandler(async (req, res) => {
@@ -111,6 +124,23 @@ socialRouter.post("/jobs/:id/ai-captions", asyncHandler(async (req, res) => {
   const { platforms } = aiDraftInput.parse(req.body ?? {});
   try {
     res.json(await draftCaptions(idParam(req.params.id), platforms ?? []));
+  } catch (err) {
+    if (err instanceof AiError) throw new AppError(err.kind === "rate_limit" ? 429 : 502, err.message);
+    throw err;
+  }
+}));
+
+// Studies earlier results and similar videos, then rewrites this video's captions that nobody edited by hand.
+socialRouter.post("/jobs/:id/research", asyncHandler(async (req, res) => {
+  requireAi();
+  res.json(await researchJob(idParam(req.params.id)));
+}));
+
+// Rebuilds what the AI has learned now, instead of waiting for the next scheduled refresh.
+socialRouter.post("/ai/playbook/refresh", asyncHandler(async (_req, res) => {
+  requireAi();
+  try {
+    res.json({ playbook: await getPlaybook(true) });
   } catch (err) {
     if (err instanceof AiError) throw new AppError(err.kind === "rate_limit" ? 429 : 502, err.message);
     throw err;
@@ -189,6 +219,15 @@ socialRouter.get("/connect/:provider/callback", asyncHandler(async (req, res) =>
       : "The sign-in link expired. Please try again.";
     back({ error: message.slice(0, 300) });
   }
+}));
+
+// Adds a platform to every earlier video that does not have it, spread out one interval apart.
+socialRouter.post("/accounts/:platform/catch-up", asyncHandler(async (req, res) => {
+  const platform = platformInput.parse(req.params.platform);
+  if (!(await readyPlatforms()).has(platform)) throw new AppError(409, `Connect ${PLATFORM_LABELS[platform]} first.`);
+  const { everyMinutes } = catchUpInput.parse(req.body ?? {});
+  res.json(await catchUp(platform, everyMinutes));
+  void tick();
 }));
 
 socialRouter.delete("/accounts/:platform", asyncHandler(async (req, res) => {

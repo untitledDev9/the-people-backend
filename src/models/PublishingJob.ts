@@ -18,6 +18,15 @@ const publishingJobSchema = new Schema(
     paused: { type: Boolean, default: false },
     removedAt: { type: Date, default: null },
     blockedReason: { type: String, default: "" },
+    /** Set once the AI has studied results before this video goes out, so it happens only once. */
+    researchedAt: { type: Date, default: null },
+    research: {
+      type: new Schema(
+        { at: Date, summary: String, changed: [String], compared: Number, error: String },
+        { _id: false },
+      ),
+      default: null,
+    },
   },
   { timestamps: true },
 );

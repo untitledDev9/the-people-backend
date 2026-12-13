@@ -32,6 +32,8 @@ export const jobActionInput = z.discriminatedUnion("action", [
   z.object({ action: z.enum(["publish_now", "queue", "pause", "resume", "remove"]) }),
 ]);
 
+export const catchUpInput = z.object({ everyMinutes: z.number().int().min(5).max(10080).optional() });
+
 export const aiDraftInput = z.object({ platforms: platforms.optional() });
 
 export const resolveInput = z.object({
@@ -48,6 +50,8 @@ export const publishingSettingsInput = z
     maxBehind: z.number().int().min(0, "Cannot be negative").max(50),
     stepIgnore: platforms,
     aiEnabled: z.boolean(),
+    researchEnabled: z.boolean(),
+    researchLeadMinutes: z.number().int().min(1, "At least 1 minute").max(120),
     aiBrief: z.string().trim().min(20, "Tell the AI a little about the project").max(4000),
     defaultPlatforms: platforms.pipe(z.array(platformInput).min(1, "Choose at least one platform")),
     captionTemplates: z.object({

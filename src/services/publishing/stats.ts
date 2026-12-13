@@ -55,6 +55,8 @@ export interface PastResult {
   likes?: number;
   comments?: number;
   daysOnline: number;
+  /** The hour of the day (UTC) it went out, to spot good times to post. */
+  hourUtc: number;
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -63,7 +65,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * Earlier captions with their results, so the AI can see what worked. The people in them are blanked out:
  * the AI is only ever told about the person it is writing for.
  */
-export async function pastResults(platforms: Platform[], now = new Date()): Promise<Partial<Record<Platform, PastResult[]>>> {
+export async function pastResults(platforms: Platform[], now = new Date(), limit = 8): Promise<Partial<Record<Platform, PastResult[]>>> {
   const out: Partial<Record<Platform, PastResult[]>> = {};
   for (const platform of platforms) {
     const posts = await PlatformPost.find({
@@ -74,7 +76,7 @@ export async function pastResults(platforms: Platform[], now = new Date()): Prom
       "stats.fetchedAt": { $ne: null },
     })
       .sort({ publishedAt: -1 })
-      .limit(8)
+      .limit(limit)
       .lean();
     // One result alone cannot be compared with anything.
     if (posts.length < 2) continue;
@@ -99,6 +101,7 @@ export async function pastResults(platforms: Platform[], now = new Date()): Prom
         ...(s.likes != null ? { likes: s.likes } : {}),
         ...(s.comments != null ? { comments: s.comments } : {}),
         daysOnline: Math.floor((now.getTime() - post.publishedAt!.getTime()) / (24 * HOUR)),
+        hourUtc: post.publishedAt!.getUTCHours(),
       };
     });
   }
