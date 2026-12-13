@@ -7,7 +7,7 @@ import { formatName } from "../../utils/formatName.js";
 import { listAccounts, readyPlatforms } from "../social/accounts.js";
 import { blocking, platformsBehind, type StepRules } from "./scheduler.js";
 import { aiConfigured, bulkStatus } from "./ai.js";
-import { missingCounts } from "./catchup.js";
+import { missingCounts, waitingForConnection } from "./catchup.js";
 import { PLATFORMS, type Platform, type PostStatus } from "../social/types.js";
 
 const OPEN: PostStatus[] = ["pending", "queued", "processing", "publishing", "failed", "requires_reconnection", "needs_review"];
@@ -188,6 +188,8 @@ export async function publishingOverview() {
     inStep: await stepStatus(settings),
     /** Earlier videos each connected platform does not have a post for yet. */
     catchUp: await missingCounts(),
+    /** Posts waiting for a platform that is not connected. */
+    waitingForConnection: await waitingForConnection(),
     intervalMinutes: settings.intervalMinutes,
     workerEnabled: env.publishWorkerEnabled,
     ai: { configured: aiConfigured(), enabled: settings.aiEnabled, bulk: bulkStatus() },

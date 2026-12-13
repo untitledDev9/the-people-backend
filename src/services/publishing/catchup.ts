@@ -78,3 +78,24 @@ export async function catchUp(platform: Platform, everyMinutes?: number) {
   }
   return { added, spreadOverMinutes: Math.round((Math.max(slot - 1, 0) * gap) / 60_000) };
 }
+
+/** Posts stuck waiting for a platform that is not connected, per platform. */
+export async function waitingForConnection(): Promise<Partial<Record<Platform, number>>> {
+  const ready = await readyPlatforms();
+  const rows = await PlatformPost.aggregate<{ _id: Platform; n: number }>([
+    { $match: { status: "requires_reconnection" } },
+    { $group: { _id: "$platform", n: { $sum: 1 } } },
+  ]);
+  return Object.fromEntries(rows.filter((r) => !ready.has(r._id)).map((r) => [r._id, r.n]));
+}
+
+/**
+ * Stops sending to a platform: every post for it that has not gone out is cancelled, and new videos no longer
+ * include it. Posts already published stay up. Meant for a platform you have decided not to use.
+ */
+export async function skipPlatform(platform: Platform) {
+  const filter: Record<string, unknown> = { platform, status: { $in: ["pending", "queued", "requires_reconnection", "failed"] } };
+  const result = await PlatformPost.updateMany(filter, { status: "cancelled", lockId: null, lockedUntil: null });
+  await PublishingSettings.updateOne({ key: "main" }, { $pull: { defaultPlatforms: platform } });
+  return { cancelled: result.modifiedCount };
+}

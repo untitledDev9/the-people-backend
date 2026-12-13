@@ -9,7 +9,7 @@ import { missingConfig } from "../services/social/registry.js";
 import { PLATFORM_LABELS } from "../services/social/types.js";
 import { AiError, aiConfigured, draftCaptions, requireAi, rewriteWaiting } from "../services/publishing/ai.js";
 import * as jobs from "../services/publishing/jobs.js";
-import { catchUp } from "../services/publishing/catchup.js";
+import { catchUp, skipPlatform } from "../services/publishing/catchup.js";
 import { getPlaybook, researchJob } from "../services/publishing/research.js";
 import { recentActivity } from "../services/publishing/activity.js";
 import { tick } from "../services/publishing/runner.js";
@@ -228,6 +228,11 @@ socialRouter.post("/accounts/:platform/catch-up", asyncHandler(async (req, res) 
   const { everyMinutes } = catchUpInput.parse(req.body ?? {});
   res.json(await catchUp(platform, everyMinutes));
   void tick();
+}));
+
+// Stops sending to a platform that will not be used: cancels what is waiting for it.
+socialRouter.post("/accounts/:platform/skip", asyncHandler(async (req, res) => {
+  res.json(await skipPlatform(platformInput.parse(req.params.platform)));
 }));
 
 socialRouter.delete("/accounts/:platform", asyncHandler(async (req, res) => {
