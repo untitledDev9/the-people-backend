@@ -90,12 +90,13 @@ export async function waitingForConnection(): Promise<Partial<Record<Platform, n
 }
 
 /**
- * Stops sending to a platform: every post for it that has not gone out is cancelled, and new videos no longer
- * include it. Posts already published stay up. Meant for a platform you have decided not to use.
+ * Stops sending to a platform: every post for it that has not gone out is taken off, and new videos no longer
+ * include it. Posts already published stay up. The posts are deleted, not cancelled, so that "add earlier
+ * videos" can send them later if the platform is wanted again.
  */
 export async function skipPlatform(platform: Platform) {
   const filter: Record<string, unknown> = { platform, status: { $in: ["pending", "queued", "requires_reconnection", "failed"] } };
-  const result = await PlatformPost.updateMany(filter, { status: "cancelled", lockId: null, lockedUntil: null });
+  const result = await PlatformPost.deleteMany(filter);
   await PublishingSettings.updateOne({ key: "main" }, { $pull: { defaultPlatforms: platform } });
-  return { cancelled: result.modifiedCount };
+  return { removed: result.deletedCount };
 }

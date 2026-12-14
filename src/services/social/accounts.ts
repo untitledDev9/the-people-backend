@@ -1,3 +1,4 @@
+import { activePlatforms } from "./parked.js";
 import { SocialAccount } from "../../models/SocialAccount.js";
 import { PlatformPost } from "../../models/PlatformPost.js";
 import { loadPublishingSettings } from "../../models/PublishingSettings.js";
@@ -127,7 +128,7 @@ export async function renewEarly(now = new Date()) {
 /** What the dashboard shows. Contains no tokens. */
 export async function listAccounts() {
   const accounts = await SocialAccount.find().lean();
-  return PLATFORMS.map((platform) => {
+  return activePlatforms().map((platform) => {
     const a = accounts.find((x) => x.platform === platform);
     const expired = a?.tokenExpiresAt && !getPublisher(platform)?.refresh && a.tokenExpiresAt.getTime() < Date.now();
     return {

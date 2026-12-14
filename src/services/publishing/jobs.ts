@@ -6,6 +6,7 @@ import { AppError } from "../../utils/AppError.js";
 import { formatName } from "../../utils/formatName.js";
 import { aiConfigured, applyAiCaptions } from "./ai.js";
 import { captionFor, captionProblem } from "./captions.js";
+import { isParked } from "../social/parked.js";
 import { PLATFORMS, type Platform, type PostStatus } from "../social/types.js";
 
 /** Posts an admin action or a cancellation may still change. Never "publishing" or "published". */
@@ -183,7 +184,7 @@ export async function updateJob(jobId: string, input: { captions?: Partial<Recor
     const status = job.releasedAt ? "queued" : "pending";
     for (const platform of PLATFORMS) {
       const post = posts.find((p) => p.platform === platform);
-      if (input.platforms.includes(platform)) {
+      if (input.platforms.includes(platform) && !isParked(platform)) {
         if (!post && participant) {
           await PlatformPost.create({
             job: job._id,

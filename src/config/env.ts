@@ -30,6 +30,8 @@ const schema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional().default(""),
   // Groq writes the captions. Without a key, the caption templates are used as they are.
   GROQ_API_KEY: z.string().optional().default(""),
+  // Comma separated. These platforms are hidden and nothing is queued for them.
+  PARKED_PLATFORMS: z.string().optional().default("facebook"),
   GROQ_MODEL: z.string().optional().default("openai/gpt-oss-120b"),
 });
 
@@ -52,6 +54,7 @@ export const env = {
     ? parsed.data.PUBLISH_WORKER_ENABLED === "true"
     : parsed.data.NODE_ENV === "production",
   clientOrigins: parsed.data.CLIENT_ORIGIN.split(",").map((s) => s.trim()).filter(Boolean),
+  parkedPlatforms: parsed.data.PARKED_PLATFORMS.split(",").map((s) => s.trim()).filter(Boolean),
   cloudinaryConfigured: Boolean(
     parsed.data.CLOUDINARY_CLOUD_NAME && parsed.data.CLOUDINARY_API_KEY && parsed.data.CLOUDINARY_API_SECRET,
   ),

@@ -1,12 +1,13 @@
 import { createApp } from "./src/app.js";
 import { connectDb } from "./src/config/db.js";
 import { env } from "./src/config/env.js";
-import { addNamesToCaptions, removeX } from "./src/services/publishing/migrate.js";
+import { addNamesToCaptions, clearParked, removeX } from "./src/services/publishing/migrate.js";
 import { startPublishingWorker } from "./src/services/publishing/runner.js";
 
 async function main() {
   await connectDb();
   await removeX().catch((err) => console.error("Removing X failed:", err));
+  await clearParked().catch((err) => console.error("Clearing parked platforms failed:", err));
   await addNamesToCaptions().catch((err) => console.error("Caption name upgrade failed:", err));
   const app = createApp();
   startPublishingWorker();

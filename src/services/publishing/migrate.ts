@@ -9,6 +9,7 @@ import {
   loadPublishingSettings,
 } from "../../models/PublishingSettings.js";
 import { formatName } from "../../utils/formatName.js";
+import { env } from "../../config/env.js";
 import { PLATFORMS, type Platform } from "../social/types.js";
 import { captionFor, ensureName } from "./captions.js";
 
@@ -58,6 +59,21 @@ export async function addNamesToCaptions() {
   if (updated || Object.keys(changed).length) {
     console.log(`Social publishing: added names to ${updated} waiting caption(s), ${Object.keys(changed).length} template(s) updated`);
   }
+}
+
+/**
+ * A parked platform must not show up as waiting or failing anywhere. Takes off every post for it that never
+ * went out (including ones stopped earlier), and takes it off the platforms for new videos. Safe to repeat.
+ */
+export async function clearParked() {
+  if (!env.parkedPlatforms.length) return;
+  const filter: Record<string, unknown> = {
+    platform: { $in: env.parkedPlatforms },
+    status: { $in: ["pending", "queued", "failed", "requires_reconnection", "cancelled"] },
+  };
+  const posts = await PlatformPost.deleteMany(filter);
+  await PublishingSettings.collection.updateOne({ key: "main" }, { $pull: { defaultPlatforms: { $in: env.parkedPlatforms } } as never });
+  if (posts.deletedCount) console.log(`Social publishing: took ${posts.deletedCount} waiting post(s) off parked platforms`);
 }
 
 /**

@@ -5,7 +5,8 @@ import { PublishingJob } from "../../models/PublishingJob.js";
 import { loadPublishingSettings, type Playbook } from "../../models/PublishingSettings.js";
 import { AppError } from "../../utils/AppError.js";
 import { formatName } from "../../utils/formatName.js";
-import { PLATFORMS, PLATFORM_LABELS, type Platform } from "../social/types.js";
+import { activePlatforms } from "../social/parked.js";
+import { PLATFORM_LABELS, type Platform } from "../social/types.js";
 import { captionProblem, includesName } from "./captions.js";
 import { pastResults } from "./stats.js";
 
@@ -257,7 +258,7 @@ export async function personOf(jobId: string) {
 export async function draftCaptions(jobId: string, platforms: Platform[]) {
   requireAi();
   const { person, brief } = await personOf(jobId);
-  const written = await writeCaptions(person, platforms.length ? platforms : [...PLATFORMS], brief);
+  const written = await writeCaptions(person, platforms.length ? platforms : activePlatforms(), brief);
   return {
     captions: written.captions,
     problems: Object.fromEntries(

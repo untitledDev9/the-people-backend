@@ -1,5 +1,6 @@
 import { Schema, model } from "mongoose";
 import { PLATFORMS, type Platform } from "../services/social/types.js";
+import { isParked } from "../services/social/parked.js";
 
 /** What the AI has worked out about what makes this project's videos do well. */
 export interface Playbook {
@@ -81,7 +82,7 @@ export async function loadPublishingSettings() {
   ).lean();
   // Settings saved before the AI existed do not have these fields yet.
   // Platforms that were removed from the product (X) may still be saved in old settings.
-  const defaultPlatforms = (doc!.defaultPlatforms as string[]).filter((p) => (PLATFORMS as readonly string[]).includes(p));
+  const defaultPlatforms = (doc!.defaultPlatforms as string[]).filter((p) => (PLATFORMS as readonly string[]).includes(p) && !isParked(p));
   // Templates saved before a platform existed are missing it.
   const captionTemplates = { ...DEFAULT_TEMPLATES, ...(doc!.captionTemplates ?? {}) };
   return { ...doc!, defaultPlatforms, captionTemplates, keepInStep: doc!.keepInStep ?? true, maxBehind: doc!.maxBehind ?? 0, stepIgnore: (doc!.stepIgnore ?? []) as Platform[], aiEnabled: doc!.aiEnabled ?? true, aiBrief: doc!.aiBrief || DEFAULT_BRIEF, researchEnabled: doc!.researchEnabled ?? true, researchLeadMinutes: doc!.researchLeadMinutes ?? 10, aiPlaybook: (doc!.aiPlaybook ?? null) as Playbook | null };
